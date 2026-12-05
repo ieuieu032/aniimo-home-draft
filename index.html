@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>[下書き] Aniimo ホーム配置早見表</title>
+<meta name="description" content="Aniimo(アニモ)のホーム(キャンパー)の配置早見表。Lvごとに、コインが一番増える配置(植えるもの・施設・加工・アニモ編成)と、手持ちに合わせた計算。">
+<meta name="robots" content="noindex,nofollow">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Aniimo ホーム配置早見表">
+<meta property="og:title" content="Aniimo ホーム配置早見表">
+<meta property="og:description" content="Aniimo(アニモ)のホーム(キャンパー)の配置早見表。Lvごとに、コインが一番増える配置(植えるもの・施設・加工・アニモ編成)と、手持ちに合わせた計算。">
+<meta property="og:url" content="https://ieuieu032.github.io/aniimo-home/">
+<meta property="og:image" content="https://ieuieu032.github.io/aniimo-home/ogp.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:locale" content="ja_JP">
+<meta name="twitter:card" content="summary_large_image">
+<style>.site-foot .gaonly{display:block!important}</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<link rel="stylesheet" href="style.css?v=61fdc02e9a">
+<style>body{background:#F1F5F0}@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body{background:#131A16}}:root[data-theme="dark"] body{background:#131A16}</style>
+</head>
+<body>
+<div style="position:fixed;left:0;right:0;bottom:0;background:#c62828;color:#fff;text-align:center;font-size:13px;padding:4px;z-index:9999;pointer-events:none">下書き(公開前の確認用)</div>
+<script src="p0.js?v=61fdc02e9a"></script>
+<script src="s1.js?v=61fdc02e9a"></script>
+<script src="s2.js?v=61fdc02e9a"></script>
+<script src="s3.js?v=61fdc02e9a"></script>
+<script src="s4.js?v=61fdc02e9a"></script>
+<script src="s5.js?v=61fdc02e9a"></script>
+<script src="s6.js?v=61fdc02e9a"></script>
+<script>
+// GA のイベント: 見ている配置(Lv・切り替え)、言語、自分の条件で計算、アニモ編成の操作
+(function(){
+  const send=(n,p)=>{try{gtag("event",n,p||{});}catch(e){}};
+  const st=()=>{try{return state;}catch(e){return null;}};
+  let last="";
+  function key(S){return [S.lv,S.ev||0,S.rbv||"",S.alt?1:0,S.alt2?1:0,S.dl?1:0,S.nf?1:0,S.cx?1:0,S.ms?1:0].join("|");}
+  function onView(){const S=st(); if(!S) return; const k=key(S); if(k===last) return; last=k;
+    send("view_layout",{lv:String(S.lv),variant:[S.nf?"通常":"イベント",S.nf?"":"枠"+(S.ev||8),S.rbv||"",S.alt?"alt":"",S.alt2?"alt2":"",S.dl?"デイリー":"",S.ms?"時々切り替え":""].filter(Boolean).join("・"),mode:S.cx?"custom":"recommended",lang:document.documentElement.lang});}
+  const v=document.getElementById("view"); if(v){new MutationObserver(onView).observe(v,{childList:true}); onView();}
+  document.addEventListener("click",e=>{const t=e.target; if(!t.closest) return; const S=st()||{};
+    if(t.closest("#cx-go")){ let c={}; try{c=cxCond()||{};}catch(_){}   // 12/3 ユーザー: 選ばれた条件も見られるように
+      const sw=!c.sw?"切り替えない":c.ms&&c.msOwn?"使い切りOKのサブだけ":c.ms?"時々切り替える":"こまめに切り替える";
+      const rb=Object.values(c.rb||{}).reduce((a,b)=>a+(+b||0),0)+(+c.prb||0);
+      let ex=0; try{ex=CXLONG()?1:0;}catch(_){}
+      let ev=""; try{ev=cxEv(c).join("/");}catch(_){}
+      send("custom_calc",{lv:String(S.lv),slots:String(c.slots||0),event_split:ev,switch:sw,prismana:String(rb),fixed:c.occ?String(c.occ):"全部入り",must_n:String((c.must||[]).filter(Boolean).length),exact:String(ex),human:String(c.human||0),fac_lv:(Object.keys(c.fl||{}).length||Object.keys(c.dev||{}).length)?"変えている":"全部最大"}); }
+    else if(t.closest("#cxp-go")){ let m="lv"; try{m=cxpMode();}catch(_){} send("plan_order",{lv:String(S.lv),priority:m==="coin"?"コイン":"木材・鉱砂"}); }
+    else if(t.closest("[data-cxpshow]")) send("plan_show_layout",{lv:String(S.lv)});
+    else if(t.closest("#cx-flprev")) send("fac_prev_level",{lv:String(S.lv)});
+    else if(t.closest("#tm-view [data-xg]")) send("team_exclude",{lv:String(S.lv)});});
+  document.addEventListener("change",e=>{const t=e.target; if(t.id==="lang-sel") send("language",{lang:t.value}); else if(t.id==="sp-toggle") send("team_prismana",{on:t.checked?"1":"0"});});
+})();
+</script>
+</body>
+</html>
