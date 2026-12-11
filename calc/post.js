@@ -63,7 +63,7 @@ function make(S) {
     o.proc = newp;
   }
   const MRQ = { '岩石': 1, '粘土': 2, '貝殻': 3, '銅鉱石': 4, '石英鉱石': 5, '宝石': 6, '銀鉱石': 7 };
-  const WRQ = { '高速レシピ・井戸水': 1, '井戸水': 1, '清水': 2, '高速レシピ・清水': 3, '深層湧水': 4, '高速レシピ・深層湧水': 4, '天然鉱泉': 5, '高速レシピ・天然鉱泉': 5, '雪解けの冷泉': 6 };
+  const WRQ = { '高速レシピ・井戸水': 1, '井戸水': 1, '清水': 2, '高速レシピ・清水': 3, '深層湧水': 4, '高速レシピ・深層湧水': 4, '天然鉱泉': 5, '高速レシピ・天然鉱泉': 5, '雪解けの冷泉': 6, '高速レシピ・雪解けの冷泉': 6 };
   // tidy.py
   function tidy(o) {
     for (const [t, rows] of o.areas) for (const r of rows) {
@@ -74,14 +74,35 @@ function make(S) {
     }
   }
   // lvupproc.py
-  const CH = [['木工台', ['木材', '荒材', '規格木材', '集成材の梁', '高密度木製部材'], 'wood'], ['煙突鍛造炉', ['鉱砂', '粗粒骨材', '焼結鉱石レンガ', '精錬鉱材', '微結晶鉱物板'], 'ore']];
-  const RATIO = [null, 8, 8, 8, 4];
+  const CH = [['木工台', ['木材', '荒材', '規格木材', '集成材の梁', '高密度木製部材', '木目調フレーム'], 'wood'], ['煙突鍛造炉', ['鉱砂', '粗粒骨材', '焼結鉱石レンガ', '精錬鉱材', '微結晶鉱物板', '陶晶構造部材'], 'ore']];   // 12/12 Lv.22〜 5段目(木目調フレーム・陶晶構造部材、Lv.4の品物4個で1個・27秒)
+  const RATIO = [null, 8, 8, 8, 4, 4];
   function lvup(lv, o, swOK) {
     o.proc = o.proc.filter(g => !g.lvup); const n = S.STAGES[lv];
     const nb = Math.max((S.BENCH || {})[lv] || 0, n);   // 12/11 ユーザー: 木工台・煙突鍛造炉は Lv.21 から5台
     for (const [fac, names, key] of CH) {
       const per = o[key] * 1440; let div = 1; let gs = [];
       for (let st = 1; st <= n; st++) { div *= RATIO[st]; const g = { f: fac, items: [{ r: names[st], d: pyround(per / div), ins: names[st - 1] }], lvup: true }; if (lv >= 12) g.lv = st === n ? st : `${st}〜${n}`; gs.push(g); }
+      if (nb >= 5 && n === 5) {
+        // 12/12 Lv.22〜 5段・5台: 切り替えなしは1台1レシピ(1段目が1台で追いつかないときは2台にして、4段目と5段目を1台で切り替え)。切り替えありは1段目を4台に分けて、残り4段を1台で切り替え
+        const first = names[1], d1 = gs[0].items[0].d, g1 = gs[0];
+        if (!swOK) {
+          const k = (d1 * 34 * 100 / (300 * 1.2) / 86400 > 1 + 1e-9) ? 2 : 1;
+          if (k === 1) gs = gs.slice();
+          else {
+            const ga = Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(d1 / 2) })], sub: `${first}は量が多く、1台では追いつかないので2台で作る。` }), gb = Object.assign({}, ga);
+            const gc = { f: fac, items: [gs[3].items[0], gs[4].items[0]], lvup: true, sub: `${names[4]}と${names[5]}は量が少ないので、1台でレシピを切り替えて作る。` };
+            if ('lv' in gs[3]) gc.lv = gs[3].lv;
+            gs = [ga, gb, gs[1], gs[2], gc];
+          }
+        } else {
+          const m = nb - 1, out = [];
+          for (let i = 0; i < m; i++) out.push(Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(d1 / m) })], sub: `${first}は量が多いので、${m}台に分けて作る。` }));
+          const gc = { f: fac, items: [gs[1].items[0], gs[2].items[0], gs[3].items[0], gs[4].items[0]], lvup: true, sub: `${names[2]}・${names[3]}・${names[4]}・${names[5]}は量が少ないので、1台でレシピを切り替えて作る。` };
+          if ('lv' in gs[1]) gc.lv = gs[1].lv;
+          gs = out.concat([gc]);
+        }
+        o.proc = o.proc.concat(gs); continue;
+      }
       if (nb >= 5 && n === 4) {
         // 12/11 ユーザー: 5台あると、切り替えなしでも1台1レシピにできる。切り替えありなら1段目を4台に分けて、全部を電力モードで回せることがある
         const first = names[1], d1 = gs[0].items[0].d, g4 = gs[3];
@@ -121,7 +142,7 @@ function make(S) {
   }
   // power_proc.py
   const PB = { 0: 100, 1: 300, 2: 400, 3: 500 };
-  const LVCH = { '荒材': [34, 2], '規格木材': [34, 2], '集成材の梁': [41, 3], '粗粒骨材': [34, 2], '焼結鉱石レンガ': [34, 2], '精錬鉱材': [41, 3], '高密度木製部材': [41, 3], '微結晶鉱物板': [41, 3] };
+  const LVCH = { '荒材': [34, 2], '規格木材': [34, 2], '集成材の梁': [41, 3], '粗粒骨材': [34, 2], '焼結鉱石レンガ': [34, 2], '精錬鉱材': [41, 3], '高密度木製部材': [41, 3], '微結晶鉱物板': [41, 3], '木目調フレーム': [41, 3], '陶晶構造部材': [41, 3] };
   const topLv = g => +String(g.lv).split('〜').pop();
   function label(lv, g) { const mx = ML(lv)[SH[g.f]]; let mn = Math.max(...g.items.map(it => Number.isInteger(WORK[it.r][0]) ? WORK[it.r][0] : S.EV10[g.f])); if (FC(lv, g.f) === 1) mn = mx; return rng(g.f, mn, mx); }
   function pwcount(r) { const sub = r.sub || ''; const m = sub.match(/うち(\d+)(?:枠|つ)は電力/) || sub.match(/(\d+)つは電力/); if (m) return +m[1]; return sub.includes('電力モード') ? r.n : 0; }
@@ -198,7 +219,7 @@ function make(S) {
   }
   // ui_1103b.py fix_opt
   const PW = ['pw', '電力'], RB = ['rb', '虹色'];
-  const LVUPW = { '荒材': 34, '規格木材': 34, '集成材の梁': 41, '高密度木製部材': 41, '粗粒骨材': 34, '焼結鉱石レンガ': 34, '精錬鉱材': 41, '微結晶鉱物板': 41 };
+  const LVUPW = { '荒材': 34, '規格木材': 34, '集成材の梁': 41, '高密度木製部材': 41, '粗粒骨材': 34, '焼結鉱石レンガ': 34, '精錬鉱材': 41, '微結晶鉱物板': 41, '木目調フレーム': 41, '陶晶構造部材': 41 };
   function fixOcc(rows) {
     const out = [];
     for (let r of rows) {
