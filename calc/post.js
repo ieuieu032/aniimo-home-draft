@@ -313,7 +313,7 @@ function make(S) {
     }
     o.proc = out;
   }
-  function msUnits(lv, o, ms) {   // 11/25 ユーザー: メイン＋サブ。切り替えなしの台(メイン)の空き時間に、サブを1台1つまで入れる
+  function msUnits(lv, o, ms, opt) {   // 11/25 ユーザー: メイン＋サブ。切り替えなしの台(メイン)の空き時間に、サブを1台1つまで入れる
     const tOf = (r, d, pw) => { const w = (WORK[r] || [0, 0])[1]; return pw ? d * w / 1.8 / 86400 : d * (ms.sec[r] || 0) / 86400; };   // 1日のうち動いている時間の割合
     const cap = pw => pw ? 1 : 0.9;
     if (ms.z) { const out = []; for (const g of o.proc) { const n = (!g.lvup && g.items.length === 1) ? (ms.z[g.items[0].r] || 1) : 1;   // 1つのレシピを2台で回すなら2台に分ける
@@ -322,6 +322,21 @@ function make(S) {
       o.proc = out; }
     const subs = Object.entries(ms.sub).map(([r, d]) => [r, d]).sort((a, b) => tOf(b[0], b[1]) - tOf(a[0], a[1]));
     const byF = {}; for (const [r, d] of subs) { const f = Object.keys(S.FACS).find(f => S.FACS[f].includes(r)); if (f) (byF[f] = byF[f] || []).push([r, d]); }
+    // 12/12 ユーザー: 同じ施設に空いている台があれば、材料をほかで使わないサブはその台の「メイン」にする(切り替えなし。電力が足りれば電力モード)
+    const users = {}; for (const g of o.proc) for (const it of g.items) for (const k of Object.keys(S.INS[it.r] || {})) (users[k] = users[k] || new Set()).add(it.r);
+    for (const [r] of subs) for (const k of Object.keys(S.INS[r] || {})) (users[k] = users[k] || new Set()).add(r);
+    const keep = new Set(((opt || {}).must || []).concat(o.foodN ? [o.foodN] : [])); const fm = (o.food || '').match(/食料は(.+?)1日約/); if (fm) keep.add(fm[1]);
+    const own = r => { const ks = Object.keys(S.INS[r] || {}); return ks.length > 0 && ks.every(k => users[k].size === 1 && !keep.has(k)); };
+    let pwAdd2 = 0;
+    for (const [f, ss] of Object.entries(byF)) {
+      let free = FC(lv, f) - o.proc.filter(g => g.f === f && !g.lvup).length;
+      for (const x of ss.slice()) { if (free <= 0) break; const [r, d] = x; if (!own(r) || d < 0.5) continue;
+        const g = { f, items: [{ r, d: Math.round(d), main: 1 }] }; g.lv = label(lv, g);
+        const cw = (f in SH) ? 15 * ML(lv)[SH[f]] : 0;
+        if (cw && (o._pwLeft || 0) >= cw - 1e-6) { o._pwLeft -= cw; pwAdd2 += cw; g.pw = true; }
+        else if (tOf(r, d) > cap(false)) continue;   // アニモ1体では追いつかない量なら、今までどおりサブで
+        const at = o.proc.map(y => y.f).lastIndexOf(f); o.proc.splice(at + 1, 0, g); ss.splice(ss.indexOf(x), 1); free--; } }
+    if (pwAdd2) for (const a of o.areas || []) for (const r of a[1]) if (r.fac === 'パチパチ発電ポール' && r.sub) r.sub = r.sub.replace(/\(([\d,]+)W\)/, (m, x) => `(${(+x.replace(/,/g, '') + pwAdd2).toLocaleString('en-US')}W)`);
     for (const [f, ss] of Object.entries(byF)) {
       const ms_ = o.proc.filter(g => g.f === f && !g.lvup);
       for (const g of ms_) { g._idle = cap(g.pw) - g.items.reduce((a, it) => a + tOf(it.r, it.d, g.pw), 0); for (const it of g.items) it.main = 1; }
@@ -344,7 +359,7 @@ function make(S) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
     levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw);
-    if (opt.ms && !opt.sw) msUnits(lv, o, opt.ms); delete o._pwLeft; delete o._pwAdd;   // 11/25 メイン＋サブ(電力モードの台が決まってから)
+    if (opt.ms && !opt.sw) msUnits(lv, o, opt.ms, opt); delete o._pwLeft; delete o._pwAdd;   // 11/25 メイン＋サブ(電力モードの台が決まってから)
     if (opt.sw) for (const g of o.proc) if (g.pw && !g.lvup) {   // 電力モードの台は180%で止まらない: 1日のうち何%の時間で作り終わるか(使い過ぎ防止)
       for (const it of g.items) { const w = (WORK[it.r] || [0, 0])[1]; it.pct = w ? Math.max(1, Math.round(it.d * w / 1.8 / 86400 * 100)) : undefined; }
       if (g.items.length === 1 && g.items[0].pct >= 98) delete g.items[0].pct;
