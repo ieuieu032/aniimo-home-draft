@@ -131,7 +131,9 @@ const EXTRA={'木工台':1.2,'煙突鍛造炉':1.2};   // 12/9 ユーザー: 鉱
 const MARGIN=1.0, FIELDMIN=3, NCFIELD=['草','土'], HAULDEF=3.0;
 // 12/13 ユーザー: 農業の手厚さ(自分の条件で計算だけ)。fm=草土水闇の最低体数、nc=運搬を持たない土・草の体数、hm=運搬の戦力の目安の倍率
 const ACAP={2:8,3:11,4:14,5:17,6:20,7:22,8:24,9:26,10:28,11:30,12:32,13:34,14:36,15:38,16:40,17:42,18:43,19:44,20:45,21:46,22:47};   // キャンパーLvごとのアニモの上限
-const FARMSET=[{fm:3,nc:1,hm:1},{fm:4,nc:2,hm:1},{fm:5,nc:2,hm:1.25}]; let FARMLV=0; const FS=()=>FARMSET[FARMLV]||FARMSET[0];
+const FARMSET=[{fm:3,nc:1,hm:1},{fm:4,nc:2,hm:1},{fm:5,nc:2,hm:1.25}]; let FARMLV=0, FARMOV=null; const FS=()=>FARMOV||FARMSET[FARMLV]||FARMSET[0];
+// 上限を超えたときに下げていく順(運搬の倍率→草土水闇の体数→運搬なしの土・草)。最後は標準
+function farmSteps(c){const out=[]; let x=Object.assign({},c); const push=()=>out.push(Object.assign({},x)); if(x.hm>1){x.hm=1; push();} while(x.fm>3){x.fm--; push();} if(x.nc>1){x.nc=1; push();} return out;}
 function margin(g){return MARGIN;}
 const num=x=>(+x).toFixed(6);
 function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1){
@@ -351,6 +353,10 @@ function solveNow(){
   const run=()=>solveTeam(DATA.faccount[state.lv],o,groups,groupCaps(groups),HIGHS,state.sp,!state.nomatch,(state.sp&&state.spmax!=null)?state.spmax:null);
   RBOWN2=null; let R=run(); const K=rbKey(o);   // 12/2 1回目: 固定されない枠でどの虹色が使われるかを見る → 固定枠に割り当てて、残りの数で解き直す
   if(state.sp&&state.rbm==='own'&&rbFixRows(o).length){ const use={}; if(R.ok) R.team.forEach(t=>{ if(t.g.special) use[t.g.key]=(use[t.g.key]||0)+t.n; }); RBUSE={key:K,use}; RBOWN2=rbFixAlloc(o,use).own; R=run(); } else RBUSE={key:K,use:null};
+  // 12/13 ユーザー: 農業の手厚さで上限を超えるなら、収まるところまで下げて組み直す
+  { const cap=ACAP[+state.lv], nf=(o.fixed||[]).reduce((a,r)=>a+r.n,0);
+    if(FARMLV&&cap&&R.ok&&R.total+nf>cap){ let fit=null, last=null; for(const c of farmSteps(FARMSET[FARMLV])){ FARMOV=c; const R2=run(); FARMOV=null; if(!R2.ok) continue; last=[R2,c]; if(R2.total+nf<=cap){ fit=[R2,c]; break; } }
+      const pick=fit||last; if(pick){ R=pick[0]; R.farmAdj=pick[1]; R.farmOver=!fit; } } }
   lastResult=R;
   lastResult.ms=Math.round(performance.now()-t0);
   render();
@@ -396,8 +402,9 @@ function render(){
     const R=lastResult||prevResult, stale=!lastResult;
     if(stale) h+=`<p class="sumline" style="color:var(--muted)">計算し直しています…</p><div class="stale">`;
     else h+=`<p class="sumline">固定されない枠 <b>${R.total}体</b> ・ 固定枠と合わせて <b>${R.total+nf}体</b></p>`;
-    if(FARMLV) h+=`<p class="foot" style="margin:0 0 6px">${FARMLV===2?`農業の手厚さ: たっぷり(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体、運搬の戦力は目安の${FS().hm}倍)`:`農業の手厚さ: 余裕あり(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体)`}</p>`;
-    { const cap=ACAP[+state.lv]; if(FARMLV&&cap&&R.total+nf>cap) h+=`<p class="status">キャンパーLv.${+state.lv}のアニモの上限(${cap}体)を超えています。手厚さを下げるか、遅れやすい作業に合わせて減らしてください。</p>`; }
+    if(FARMLV) h+=`<p class="foot" style="margin:0 0 6px">${FARMLV===2?`農業の手厚さ: 多め(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体、運搬の戦力は目安の${FS().hm}倍)`:`農業の手厚さ: 少し多め(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体)`}</p>`;
+    if(R.farmAdj){ const a=R.farmAdj, cap=ACAP[+state.lv]; h+=`<p class="status">${a.hm>1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(草・土・水・闇を各${a.fm}体以上、運搬を持たない土・草を各${a.nc}体、運搬の戦力は目安の${a.hm}倍)。`:a.fm===3&&a.nc===1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを標準まで下げて組みました。`:`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(草・土・水・闇を各${a.fm}体以上、運搬を持たない土・草を各${a.nc}体)。`}</p>`; }
+    { const cap=ACAP[+state.lv]; if(FARMLV&&cap&&R.total+nf>cap&&(!R.farmAdj||R.farmOver)) h+=`<p class="status">キャンパーLv.${+state.lv}のアニモの上限(${cap}体)を超えています。手厚さを下げるか、遅れやすい作業に合わせて減らしてください。</p>`; }
     for(const [f,q] of (R.farmShort||[])) h+=`<p class="status">${f}を持つアニモが足りないため、${f}は${q}体で組みました。</p>`;
     if(R.haulShort) h+=`<p class="status">運搬を持つアニモが足りないため、運搬の戦力が${R.haulShort.got.toFixed(1)}体分しかありません(目安は${R.haulShort.need.toFixed(1)}体分)。運搬持ちを足すと、畑・森の作業が遅れにくくなります。</p>`;
     if(R.ncMissing&&R.ncMissing.length) h+=`<p class="status">運搬を持たない${R.ncMissing.join('・')}持ちのアニモがいないため、収穫後の${R.ncMissing.map(f=>f==='土'?'耕し':'植え付け').join('・')}が遅れることがあります。</p>`;
