@@ -367,7 +367,7 @@ function fitSeg(){const sg=document.getElementById("seg-level");sg.classList.rem
 function render(){
   if(!LV()){TMH=""; const el=document.getElementById("tm-view"); if(el) el.innerHTML=TMH; return;}
   const L=LV(), O=CUSTOM?[CUSTOM]:opts(); const X=CUSTOM||O[state.k]||O[0];
-  let h=`<label class="toggle"><input type="checkbox" id="sp-toggle"${state.sp?" checked":""}>虹色フォームも使う(能力Lv4を優先)</label>${state.sp?RBOWNUI():""}<label class="toggle"><input type="checkbox" id="ex-w"${WSPL().every(n=>state.excl.sp[n])?" checked":""}>シオサイ群島のアニモをまとめて外す(まだ行けていない人向け)</label>`+(false&&state.sp?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 虹色フォームの置き場所に注意。</b>土Lv.4の虹色フォーム(ヒスクマ・タマローラー)は、キャンパーLv.22に向けて鉱山に置いて鉱砂を貯めるのがおすすめです。それ以外の虹色フォーム(能力Lv4)のアニモは、住宅エリアの「願い星の生産」に置くのがおすすめです(早見表の「虹色フォームのアニモ(ホーム能力Lv4)はどこに置く?」)。生産エリアのアニモを減らすために住宅エリアの虹色アニモを減らすのは本末転倒なので、このチェックは、住宅エリアに置いてもまだ余っている虹色アニモがいるときに使ってください。</div>`:'')+(state.nomatch?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 早見表の配置は、性格一致が前提です。</b>植える数・加工の量・コインは、すべてのアニモの性格が施設に合っている場合で計算しています。性格を合わせないと鉱山・井戸などの生産も加工も遅くなり、早見表どおりの量にはなりません。ここでは参考として、早見表と同じ量を加工するのに必要なアニモを、性格一致なしで計算しています。</div>`:'');
+  let h=`<label class="toggle"><input type="checkbox" id="sp-toggle"${state.sp?" checked":""}>虹色フォームも使う(能力Lv4を優先)</label>${state.sp?RBOWNUI():""}<label class="toggle"><input type="checkbox" id="ex-w"${WSPL().every(n=>state.excl.sp[n])?" checked":""}>シオサイ群島のアニモをまとめて外す(まだ行けていない人向け)</label><label class="toggle">農業(畑・森)の手厚さ <select id="farm-lv" aria-label="農業(畑・森)の手厚さ">${[["0","標準"],["1","少し多め"],["2","多め"]].map(([v,n])=>`<option value="${v}"${String(+state.farm||0)===v?" selected":""}>${n}</option>`).join("")}</select>${typeof IBH==="function"?IBH(`<span class="ibp">畑・森の作業(耕す・植える・水やり・収穫)は、草・土・水・闇のホーム能力を持つアニモがします。作業が遅れて収穫待ちがたまるときは、手厚くすると遅れにくくなります。</span><span class="ibp">標準: 草・土・水・闇を各3体以上、運搬を持たない土・草を各1体で組みます。</span><span class="ibp">少し多め: 草・土・水・闇を各4体以上、運搬を持たない土・草を各2体にします。</span><span class="ibp">多め: 草・土・水・闇を各5体以上、運搬を持たない土・草を各2体にし、運搬の戦力も目安の1.25倍にします。</span><span class="ibp">アニモの上限を超えるときは、上限に収まるように下げて組みます。</span>`):""}</label>`+(false&&state.sp?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 虹色フォームの置き場所に注意。</b>土Lv.4の虹色フォーム(ヒスクマ・タマローラー)は、キャンパーLv.22に向けて鉱山に置いて鉱砂を貯めるのがおすすめです。それ以外の虹色フォーム(能力Lv4)のアニモは、住宅エリアの「願い星の生産」に置くのがおすすめです(早見表の「虹色フォームのアニモ(ホーム能力Lv4)はどこに置く?」)。生産エリアのアニモを減らすために住宅エリアの虹色アニモを減らすのは本末転倒なので、このチェックは、住宅エリアに置いてもまだ余っている虹色アニモがいるときに使ってください。</div>`:'')+(state.nomatch?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 早見表の配置は、性格一致が前提です。</b>植える数・加工の量・コインは、すべてのアニモの性格が施設に合っている場合で計算しています。性格を合わせないと鉱山・井戸などの生産も加工も遅くなり、早見表どおりの量にはなりません。ここでは参考として、早見表と同じ量を加工するのに必要なアニモを、性格一致なしで計算しています。</div>`:'');
   const DLm=!CUSTOM&&!!(state.dl&&L.daily);
   const EV=EVN();
   const LE=LVE();
@@ -453,7 +453,7 @@ document.addEventListener("click",e=>{ if(!e.target.closest||!e.target.closest("
   if(e.target.id==="un-all"){state.excl={sp:{},g:{}};schedule();}
 });
 document.addEventListener("change",e=>{ if(!e.target.closest||!e.target.closest("#tm-view")) return;
-  if(e.target.id==="sp-toggle"){state.sp=e.target.checked;schedule();return;}
+  if(e.target.id==="sp-toggle"){state.sp=e.target.checked;schedule();return;}   if(e.target.id==="farm-lv"){state.farm=+e.target.value||0; FARMLV=Math.max(0,Math.min(2,state.farm)); TMKEY=""; save(); schedule(); return;}
   if(e.target.id==="ex-w"){const on=e.target.checked; WSPL().forEach(n=>{if(on) state.excl.sp[n]=true; else delete state.excl.sp[n];}); schedule();return;}
   if(e.target.id==="spmax"){state.spmax=e.target.value===""?null:+e.target.value;schedule();return;}
   if(e.target.name==="rbm"){state.rbm=e.target.value==="own"?"own":"all";schedule();return;}
@@ -495,7 +495,7 @@ function onPage(){ const el=document.getElementById("tm-view"); if(!el) return;
   if(P.cx&&!cres){ el.innerHTML=`<p class="status">「計算する」を押すと、その配置の編成も出ます。</p>`; TMKEY=""; return; }
   CXRBREM=cres?rbRemain(P.lv,cres.o):null;
   CUSTOM=cres?TCV.conv(P.lv,cres.o):(!P.cx&&typeof MSOC!=="undefined"&&MSOC?TCV.conv(P.lv,MSOC.opts[0]):null);   // 11/26 おすすめの「時々切り替える」も同じ
-  loadHighs(); FARMLV=(cres&&typeof cxCond==='function')?(+cxCond().farm||0):0;   // 12/13 農業の手厚さは自分の条件で計算のときだけ
+  loadHighs(); FARMLV=Math.max(0,Math.min(2,+state.farm||0));   // 12/13 農業の手厚さ(アニモ編成の欄で選ぶ。おすすめの配置・自分の条件で計算の両方)
   const k=tmKey()+"|f"+FARMLV+(cres?"|cx|"+cres.key+"|"+JSON.stringify(CXRBREM):""); if(k!==TMKEY){TMKEY=k; schedule();} else if(TMH) el.innerHTML=TMH; else render(); }
 let TMH="";
 window.TMHTML=()=>TMH||`<p class="status">計算中…</p>`;
