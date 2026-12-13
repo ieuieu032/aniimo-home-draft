@@ -328,10 +328,12 @@ function rbFixAlloc(X,use){ if(!(state.sp&&state.rbm==='own')) return null;
     out[r.i]={al:Object.entries(al),short:n,RBF:r.RBF}; }
   return {rows:out,own};
 }
+// 12/14 名前と読点を同じ行に(スマホで「、」が行頭に来ないように)
+const JNW=a=>a.map((x,i)=>i<a.length-1?`<span class="nw">${x}、</span>`:x).join('');
 function rbFixBody(ra,fl,r){ const L=[];
-  if(ra.al.length) L.push(`<div class="lvline rbal"><span class="lvtag">Lv.4</span>${ra.al.map(([x,k])=>NMA(x+'(虹色)')+(+r.n>1?'×'+k:'')).join('、')}</div>`);
+  if(ra.al.length) L.push(`<div class="lvline rbal"><span class="lvtag">Lv.4</span>${JNW(ra.al.map(([x,k])=>NMA(x+'(虹色)')+(+r.n>1?'×'+k:'')))}</div>`);
   if(ra.short>0){ if(ra.RBF) L.push(`<span class="status err" style="display:block">選んだ虹色フォームでは${ra.short}体足りません</span>`);
-    else fl.levels.filter(([lv])=>lv<4).forEach(([lv,names])=>L.push(`<div class="lvline"><span class="lvtag">Lv.${lv}</span>${ra.al.length?`<span class="foot">残り${ra.short}体</span> `:''}${names.map(NMA).join('、')}</div>`)); }
+    else fl.levels.filter(([lv])=>lv<4).forEach(([lv,names])=>L.push(`<div class="lvline"><span class="lvtag">Lv.${lv}</span>${ra.al.length?`<span class="foot">残り${ra.short}体</span> `:''}${JNW(names.map(NMA))}</div>`)); }
   return L.join(''); }
 function groupCaps(groups){
   const caps={};
@@ -381,7 +383,7 @@ function render(){
     else if(fl.any) body=`<span class="sub">${esc(fl.any)}</span>`;
     else if(!fl.levels.length) body=`<span class="status err" style="display:block">置けるアニモがいません</span>`;
     else { const spc=fixedSpec(r); if(spc&&spc.names) spc.names.forEach(n=>fixedRec.add(n));
-      body=fl.levels.map(([L,names])=>`<div class="lvline"><span class="lvtag">Lv.${L}</span>${names.map(NMA).join('、')}</div>`).join(''); }
+      body=fl.levels.map(([L,names])=>`<div class="lvline"><span class="lvtag">Lv.${L}</span>${JNW(names.map(NMA))}</div>`).join(''); }
     if(RBA&&RBA.rows[ri]&&fl&&!fl.any) body=rbFixBody(RBA.rows[ri],fl,r);
     return `<div class="row"><div class="p"><span style="color:var(--muted);font-weight:500;font-size:.85em">${NML(r.fac)}</span><br>${esc(r.req)}</div><div class="n">${r.n}</div><div class="to">${body}</div></div>`;
   }).join("");

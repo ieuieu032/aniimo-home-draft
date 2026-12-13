@@ -398,3 +398,21 @@ body .controls{position:static}#lvmini{display:none!important}#view,#result,.mor
 .farmrow{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:4px 0 12px}
 .farmlab{font-weight:700;font-size:.92rem}
 .farmrow .seg button{padding:5px 12px;font-size:.85rem}
+
+/* 12/14 条件の切り替えを1行に(説明は ⓘ) */
+.swrow{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;margin:0 0 10px}
+.swrow .swlbl{margin:0;min-width:8.5em;font-size:.82rem}
+.swrow .seg{margin:0!important}
+/* 12/14 森・畑は数を品名の左に */
+.row.lead{grid-template-columns:3.2em minmax(9em,1.1fr) 2fr}
+.row.lead:has(> .to:empty){grid-template-columns:3.2em 1fr}
+@media (max-width:560px){.row.lead,.row.lead:has(> .to:empty){grid-template-columns:auto 1fr}.row.lead .n{min-width:2.4em}}
+/* 12/14 読点を名前と同じ行に */
+.nw{white-space:nowrap}
+/* 12/14 使い方の見本は押せない見た目に */
+.gfig{position:relative}
+.gfiglbl{position:absolute;top:6px;right:8px;z-index:1;font-size:.7rem;font-weight:700;color:var(--muted);background:var(--surface);border:1px solid var(--line);padding:1px 7px;border-radius:999px;line-height:1.4}
+.gfig .seg button[aria-pressed="true"]{filter:grayscale(.55);opacity:.8}
+.gfig .seg,.gfig .rows{opacity:.92}
+/* 12/14 PC でチェックボックスの間をあける */
+#tm-view label.toggle{margin-right:20px}
