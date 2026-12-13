@@ -129,6 +129,9 @@ function haulf(g){return g.hv?(isFarm(g)?0.7:1.0)*({2:0.8,3:1.0,4:1.2}[Math.min(
 // 草・土・水・闇は各3体以上(土・草は運搬なしを1体ずつ)。運搬の戦力はLv.15 MAXで3.0体分(配置ごとの値は data の haul)
 const EXTRA={'木工台':1.2,'煙突鍛造炉':1.2};   // 12/9 ユーザー: 鉱山にも活力まかない飯を使うので鉱砂も木材と同じ1.2倍
 const MARGIN=1.0, FIELDMIN=3, NCFIELD=['草','土'], HAULDEF=3.0;
+// 12/13 ユーザー: 農業の手厚さ(自分の条件で計算だけ)。fm=草土水闇の最低体数、nc=運搬を持たない土・草の体数、hm=運搬の戦力の目安の倍率
+const ACAP={2:8,3:11,4:14,5:17,6:20,7:22,8:24,9:26,10:28,11:30,12:32,13:34,14:36,15:38,16:40,17:42,18:43,19:44,20:45,21:46,22:47};   // キャンパーLvごとのアニモの上限
+const FARMSET=[{fm:3,nc:1,hm:1},{fm:4,nc:2,hm:1},{fm:5,nc:2,hm:1.25}]; let FARMLV=0; const FS=()=>FARMSET[FARMLV]||FARMSET[0];
 function margin(g){return MARGIN;}
 const num=x=>(+x).toFixed(6);
 function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1){
@@ -159,10 +162,11 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
   const fn=c=>C[c]?C[c].join(' ').replace(/^\+ /,''):null;
   const R=[];
   for(const g of useG){R.push(` cap${g.id}: ${fn('cap'+g.id)} <= 0`);}
-  const H=optData.haul??HAULDEF; if(H>0){ if(!C['haul']) return {ok:false,why:'運搬を持つアニモがいません',haulFail:true}; R.push(` haul: ${fn('haul')} >= ${num(H)}`); }
+  const H=(optData.haul??HAULDEF)*FS().hm; if(H>0){ if(!C['haul']) return {ok:false,why:'運搬を持つアニモがいません',haulFail:true}; R.push(` haul: ${fn('haul')} >= ${num(H)}`); }
   if(spmax!=null){const sp=useG.filter(g=>g.special).map(g=>'n'+g.id); if(sp.length) R.push(` spmax: ${sp.join(' + ')} <= ${spmax}`);}
-  for(const f of FIELD){ if(!C['f_'+f]) return {ok:false,why:`${f}を持つアニモがいません`}; R.push(` f_${f}: ${fn('f_'+f)} >= ${FIELDMIN}`);}
-  for(const f of NCFIELD){ if(C['nc_'+f]) R.push(` nc_${f}: ${fn('nc_'+f)} >= 1`); }
+  const fshort=[]; const avail=(f,nc)=>useG.filter(g=>(g.ab[f]||0)>=2&&(!nc||!g.carry)).reduce((a,g)=>a+capOf(g),0);
+  for(const f of FIELD){ if(!C['f_'+f]) return {ok:false,why:`${f}を持つアニモがいません`}; let q=FIELDMIN; if(FARMLV){ const av=avail(f,false); q=Math.max(FIELDMIN,Math.min(FS().fm,av)); if(q<FS().fm) fshort.push([f,q]); } R.push(` f_${f}: ${fn('f_'+f)} >= ${q}`);}
+  for(const f of NCFIELD){ if(C['nc_'+f]){ let q=1; if(FARMLV){ const av=avail(f,true); q=Math.max(1,Math.min(FS().nc,av)); } R.push(` nc_${f}: ${fn('nc_'+f)} >= ${q}`); } }
   T.forEach((t,j)=>{ if(!C['t'+j]) R.push(` t${j}: 0 x_dummy >= 1`); else R.push(` t${j}: ${fn('t'+j)} >= ${num(t.work)}`);});
   const facs=[...new Set(T.map(t=>t.fac))]; const fcx=f=>Math.max(0,(fc[f]||1)-((optData.pwfac||{})[f]||0))*1.01;   // 10/14: 1日の個数の切り上げで100%をわずかに超える分(0.1%程度)は許す facs.forEach((f,i)=>{if(C['F_'+f]) R.push(` F${i}: ${fn('F_'+f)} <= ${num(fcx(f)*FM)}`);});
   const lp=`Minimize\n obj: ${obj.join(' + ')}\nSubject To\n${R.join('\n')}\nBounds\n${bounds.join('\n')}\nGeneral\n ${gen.join(' ')}\nEnd\n`;
@@ -180,13 +184,13 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
     const perFac={};
     T.forEach((t,j)=>{const x=v(`x${g.id}_${j}`); if(x>1e-6){perFac[t.fac]=(perFac[t.fac]||0)+x; (use[t.ab]=use[t.ab]||{x:0,f:[]}).x+=x; if(!use[t.ab].f.includes(t.fac)) use[t.ab].f.push(t.fac);}});
     team.push({g,n,perFac,water:Math.round(w/n*100),use:Object.entries(use).filter(([a,u])=>u.x/n>=0.03).sort((a,b)=>b[1].x-a[1].x).map(([a,u])=>[a,Math.round(u.x/n*100),u.f])});}
-  return {ok:true,team,total:team.reduce((s,t)=>s+t.n,0),status:r.Status,ncMissing:NCFIELD.filter(f=>!C['nc_'+f])};
+  return {ok:true,team,total:team.reduce((s,t)=>s+t.n,0),status:r.Status,ncMissing:NCFIELD.filter(f=>!C['nc_'+f]),farmShort:fshort};
 }
 // 運搬の戦力が足りずに組めないときは、運搬の条件を外して組み、足りない分を知らせる
 function solveTeam(fc,optData,groups,caps,highs,pref,match=true,spmax=null){
   const r=solveCore(fc,optData,groups,caps,highs,pref,match,spmax);
   if(r.ok||!r.haulFail) return r;
-  const H=optData.haul??HAULDEF;
+  const H=(optData.haul??HAULDEF)*FS().hm;
   const r2=solveCore(fc,Object.assign({},optData,{haul:0}),groups,caps,highs,pref,match,spmax);
   if(!r2.ok) return r;
   let got=0; for(const t of r2.team){const x=Object.values(t.perFac).reduce((a,b)=>a+b,0); got+=haulf(t.g)*(t.n-x);}
@@ -392,6 +396,9 @@ function render(){
     const R=lastResult||prevResult, stale=!lastResult;
     if(stale) h+=`<p class="sumline" style="color:var(--muted)">計算し直しています…</p><div class="stale">`;
     else h+=`<p class="sumline">固定されない枠 <b>${R.total}体</b> ・ 固定枠と合わせて <b>${R.total+nf}体</b></p>`;
+    if(FARMLV) h+=`<p class="foot" style="margin:0 0 6px">${FARMLV===2?`農業の手厚さ: たっぷり(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体、運搬の戦力は目安の${FS().hm}倍)`:`農業の手厚さ: 余裕あり(草・土・水・闇を各${FS().fm}体以上、運搬を持たない土・草を各${FS().nc}体)`}</p>`;
+    { const cap=ACAP[+state.lv]; if(FARMLV&&cap&&R.total+nf>cap) h+=`<p class="status">キャンパーLv.${+state.lv}のアニモの上限(${cap}体)を超えています。手厚さを下げるか、遅れやすい作業に合わせて減らしてください。</p>`; }
+    for(const [f,q] of (R.farmShort||[])) h+=`<p class="status">${f}を持つアニモが足りないため、${f}は${q}体で組みました。</p>`;
     if(R.haulShort) h+=`<p class="status">運搬を持つアニモが足りないため、運搬の戦力が${R.haulShort.got.toFixed(1)}体分しかありません(目安は${R.haulShort.need.toFixed(1)}体分)。運搬持ちを足すと、畑・森の作業が遅れにくくなります。</p>`;
     if(R.ncMissing&&R.ncMissing.length) h+=`<p class="status">運搬を持たない${R.ncMissing.join('・')}持ちのアニモがいないため、収穫後の${R.ncMissing.map(f=>f==='土'?'耕し':'植え付け').join('・')}が遅れることがあります。</p>`;
     h+=`<div class="rows">`;
@@ -481,7 +488,8 @@ function onPage(){ const el=document.getElementById("tm-view"); if(!el) return;
   if(P.cx&&!cres){ el.innerHTML=`<p class="status">「計算する」を押すと、その配置の編成も出ます。</p>`; TMKEY=""; return; }
   CXRBREM=cres?rbRemain(P.lv,cres.o):null;
   CUSTOM=cres?TCV.conv(P.lv,cres.o):(!P.cx&&typeof MSOC!=="undefined"&&MSOC?TCV.conv(P.lv,MSOC.opts[0]):null);   // 11/26 おすすめの「時々切り替える」も同じ
-  loadHighs(); const k=tmKey()+(cres?"|cx|"+cres.key+"|"+JSON.stringify(CXRBREM):""); if(k!==TMKEY){TMKEY=k; schedule();} else if(TMH) el.innerHTML=TMH; else render(); }
+  loadHighs(); FARMLV=(cres&&typeof cxCond==='function')?(+cxCond().farm||0):0;   // 12/13 農業の手厚さは自分の条件で計算のときだけ
+  const k=tmKey()+"|f"+FARMLV+(cres?"|cx|"+cres.key+"|"+JSON.stringify(CXRBREM):""); if(k!==TMKEY){TMKEY=k; schedule();} else if(TMH) el.innerHTML=TMH; else render(); }
 let TMH="";
 window.TMHTML=()=>TMH||`<p class="status">計算中…</p>`;
 const VIEW=document.getElementById("view"); if(VIEW) new MutationObserver(onPage).observe(VIEW,{childList:true});
