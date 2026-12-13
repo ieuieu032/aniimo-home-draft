@@ -134,14 +134,14 @@ const ACAP={2:8,3:11,4:14,5:17,6:20,7:22,8:24,9:26,10:28,11:30,12:32,13:34,14:36
 const PLOTS={2:9,3:12,4:15,5:18,6:21,7:24,8:27,9:30,10:33,11:36,12:39,13:42,14:45,15:48,16:51,17:54,18:57,19:60,20:60,21:60,22:63};   // 畑+森の区画数
 const PLOTPER=16; const plotMin=()=>Math.max(FIELDMIN,Math.round((PLOTS[+(typeof state!=='undefined'&&state.lv)]||0)/PLOTPER));   // 12/14 ユーザー: 草・土・闇は区画数に比例(Lv.15の48区画で3体)
 const HVAB={"小麦": "闇", "高速レシピ・小麦": "闇", "ジャガイモ": "闇", "高速レシピ・ジャガイモ": "闇", "上級ジャガイモ": "闇", "イネ": "闇", "高速レシピ・イネ": "闇", "ラベンダー": "闇", "サトウキビ": "闇", "高麗人参": "闇", "上級小麦": "闇", "モロコシ": "闇", "ちびショウガ": "闇", "月露大根": "闇", "満月椒": "闇", "ヤナギ": "闇", "竹": "闇", "高速レシピ・竹": "闇", "桜": "闇", "リンゴ": "闇", "カエデシロップ": "闇", "高速レシピ・カエデシロップ": "闇", "天然ゴム": "闇", "大豆": "草", "バラ": "草", "綿花": "草", "イチゴ": "草", "高速レシピ・イチゴ": "草", "ブドウ": "草", "クランベリー": "草", "リュウゼツラン": "草", "高速レシピ・リュウゼツラン": "草", "レモン": "草", "高速レシピ・レモン": "草", "シュロの皮": "草", "クリ": "草", "クルミ": "草", "ココナッツ": "草", "高速レシピ・ココナッツ": "草", "カカオ": "草", "オレンジの花": "草", "スノーパイン": "草"}, CROPMIN={"高速レシピ・小麦": 15, "小麦": 3, "ジャガイモ": 8, "ヤナギ": 8};   // 12/14 収穫の能力・育つ時間(分、30分以外)
-let FWK=null;   // 畑・森の作業量(30分の作物1区画=1)
+const FWF=['草','土','闇']; let FWK=null;   // 畑・森の作業量(30分の作物1区画=1)
 function fieldWork(o){ if(!o||!o.areas) return null; let U=0,G=0,K=0; for(const [name,rows] of o.areas){ if(!(name==='畑'||name.startsWith('森'))) continue; for(const r of rows){ const p=String(r.p||'').replace(/（/g,'(').split('(')[0]; const w=r.n*Math.min(2,30/(CROPMIN[p]||30)); U+=w; const a=HVAB[p]; if(a==='闇') K+=w; else if(a==='草') G+=w; else {G+=w/2; K+=w/2;} } } return U?{U,G,K}:null; }
-function fieldMin(){ const w=FWK; if(!w){ const pm=plotMin(); return {'草':pm,'土':pm,'闇':pm,'水':FIELDMIN}; } const r=x=>Math.max(FIELDMIN,Math.round(x/PLOTPER)); return {'草':r(w.U+w.G),'土':r(w.U),'闇':r(w.K),'水':FIELDMIN}; }
-const fmPart=fm=>{const m=fieldMin(), x=k=>m[k]+fm-FIELDMIN; return ['草','土','闇'].every(k=>m[k]===FIELDMIN)?`草・土・水・闇を各${fm}体以上`:`草${x('草')}体・土${x('土')}体・水${x('水')}体・闇${x('闇')}体以上`;};
-const fmStd=()=>{const m=fieldMin(); return ['草','土','闇'].some(k=>m[k]>FIELDMIN);};
+function fieldMin(){ const w=FWK; if(!w){ const pm=plotMin(); return {'草':pm,'土':pm,'闇':pm,'水':FIELDMIN}; } const r=x=>Math.max(FIELDMIN,Math.round(x/PLOTPER)); return {'草':r(w.U+w.G),'土':r(w.U),'闇':w.K>0?Math.ceil(w.K/PLOTPER):0,'水':FIELDMIN}; }
+const fmPart=fm=>{const m=fieldMin(), x=k=>m[k]+fm-FIELDMIN; return `草${x('草')}・土${x('土')}・闇${x('闇')}体分以上、水${x('水')}体以上`;};
+const fmStd=()=>true;
 const FARMSET=[{fm:3,nc:1,hm:1},{fm:4,nc:2,hm:1},{fm:5,nc:2,hm:1.25}]; let FARMLV=0, FARMOV=null; const FS=()=>FARMOV||FARMSET[FARMLV]||FARMSET[0];
 // 上限を超えたときに下げていく順(運搬の倍率→草土水闇の体数→運搬なしの土・草)。最後は標準
-function farmSteps(c){const out=[]; let x=Object.assign({},c); const push=()=>out.push(Object.assign({},x)); if(x.hm>1){x.hm=1; push();} while(x.fm>3){x.fm--; push();} if(x.nc>1){x.nc=1; push();} return out;}
+function farmSteps(c){const out=[]; let x=Object.assign({},c); const push=()=>out.push(Object.assign({},x)); if(x.hm>1){x.hm=1; push();} while(x.fm>3){x.fm--; push();} if(x.nc>1){x.nc=1; push();} x.nw=true; push(); return out;}   // 12/14 最後は兼任も1体として数える
 function margin(g){return MARGIN;}
 const num=x=>(+x).toFixed(6);
 function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1){
@@ -164,7 +164,8 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
     obj.push(`${num(100-(b+hf)+(g.special?0.000001:0)-0.00002*FIELD.reduce((s,k)=>s+((g.ab[k]||0)>=2?g.ab[k]:0),0))} ${n}`);   // 12/11 ユーザー: 草・土・水・闇もLvで作業時間が少し変わる → 同点ならLvの合計が大きいほう。12/11 ユーザー: これは虹色の少なさより優先(虹色の重みを 0.001→0.000001)
     if(hf) add('haul',`+ ${num(hf)} ${n}`); gen.push(n); bounds.push(`0 <= ${n} <= ${Math.min(caps[g.key]??6,6)}`);
     add('cap'+g.id,`- ${num(margin(g)*b)} ${n}`);
-    for(const f of FIELD) if((g.ab[f]||0)>=2){ add('f_'+f,`+ 1 ${n}`); if(!g.carry) add('nc_'+f,`+ 1 ${n}`); }
+    const NW=!!FS().nw, fk=NW?[]:FWF.filter(k=>(g.ab[k]||0)>=2), sg=(g.hv||fk.length>=2||T.some(t=>{const L=g.ab[t.ab]; return L&&canDo(t.rec,L);}))?0.5:1;   // 加工もできるアニモも0.5(加工の時間を引くと計算が重くなるため)   // 12/14 ユーザー: 兼任(運搬・草土闇の2つ以上・加工)は0.5体分
+    for(const f of FIELD) if((g.ab[f]||0)>=2){ add('f_'+f,`+ ${fk.includes(f)?num(sg):1} ${n}`); if(!g.carry) add('nc_'+f,`+ 1 ${n}`); }
     T.forEach((t,j)=>{const L=g.ab[t.ab]; if(!L||!canDo(t.rec,L)) return; const x=`x${g.id}_${j}`;
       add('t'+j,`+ ${num(86400/effSec(1,t.rec,Math.min(L,4),match))} ${x}`); add('cap'+g.id,`+ 1 ${x}`); add('F_'+t.fac,`+ 1 ${x}`);
       obj.push(`${num(1+hf)} ${x}`); if(hf) add('haul',`- ${num(hf)} ${x}`);});
@@ -174,8 +175,8 @@ function solveCore(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1)
   for(const g of useG){R.push(` cap${g.id}: ${fn('cap'+g.id)} <= 0`);}
   const H=(optData.haul??HAULDEF)*FS().hm; if(H>0){ if(!C['haul']) return {ok:false,why:'運搬を持つアニモがいません',haulFail:true}; R.push(` haul: ${fn('haul')} >= ${num(H)}`); }
   if(spmax!=null){const sp=useG.filter(g=>g.special).map(g=>'n'+g.id); if(sp.length) R.push(` spmax: ${sp.join(' + ')} <= ${spmax}`);}
-  const fshort=[]; const avail=(f,nc)=>useG.filter(g=>(g.ab[f]||0)>=2&&(!nc||!g.carry)).reduce((a,g)=>a+capOf(g),0);
-  const FMN=fieldMin(); for(const f of FIELD){ if(!C['f_'+f]) return {ok:false,why:`${f}を持つアニモがいません`}; const tq=FMN[f]+FS().fm-FIELDMIN; let q=tq; if(tq>FIELDMIN){ const av=avail(f,false); q=Math.max(FIELDMIN,Math.min(tq,av)); if(q<tq) fshort.push([f,q]); } R.push(` f_${f}: ${fn('f_'+f)} >= ${q}`);}
+  const fshort=[]; const avail=(f,nc)=>useG.filter(g=>(g.ab[f]||0)>=2&&(!nc||!g.carry)).reduce((a,g)=>a+capOf(g)*(!nc&&!FS().nw&&FWF.includes(f)&&(g.hv||FWF.filter(k=>(g.ab[k]||0)>=2).length>=2)?0.5:1),0);
+  const FMN=fieldMin(); for(const f of FIELD){ if(!C['f_'+f]) return {ok:false,why:`${f}を持つアニモがいません`}; const tq=FMN[f]+FS().fm-FIELDMIN; let q=tq; if(tq>FIELDMIN||FWF.includes(f)){ const av=avail(f,false); q=Math.max(Math.min(FIELDMIN,tq),Math.min(tq,Math.floor(av*100)/100)); if(q<tq) fshort.push([f,Math.round(q*10)/10]); } if(q>0) R.push(` f_${f}: ${fn('f_'+f)} >= ${num(q)}`);}
   for(const f of NCFIELD){ if(C['nc_'+f]){ let q=1; if(FARMLV){ const av=avail(f,true); q=Math.max(1,Math.min(FS().nc,av)); } R.push(` nc_${f}: ${fn('nc_'+f)} >= ${q}`); } }
   T.forEach((t,j)=>{ if(!C['t'+j]) R.push(` t${j}: 0 x_dummy >= 1`); else R.push(` t${j}: ${fn('t'+j)} >= ${num(t.work)}`);});
   const facs=[...new Set(T.map(t=>t.fac))]; const fcx=f=>Math.max(0,(fc[f]||1)-((optData.pwfac||{})[f]||0))*1.01;   // 10/14: 1日の個数の切り上げで100%をわずかに超える分(0.1%程度)は許す facs.forEach((f,i)=>{if(C['F_'+f]) R.push(` F${i}: ${fn('F_'+f)} <= ${num(fcx(f)*FM)}`);});
@@ -365,7 +366,7 @@ function solveNow(){
   if(state.sp&&state.rbm==='own'&&rbFixRows(o).length){ const use={}; if(R.ok) R.team.forEach(t=>{ if(t.g.special) use[t.g.key]=(use[t.g.key]||0)+t.n; }); RBUSE={key:K,use}; RBOWN2=rbFixAlloc(o,use).own; R=run(); } else RBUSE={key:K,use:null};
   // 12/13 ユーザー: 農業の手厚さで上限を超えるなら、収まるところまで下げて組み直す
   { const cap=ACAP[+state.lv], nf=(o.fixed||[]).reduce((a,r)=>a+r.n,0);
-    if(FARMLV&&cap&&R.ok&&R.total+nf>cap){ let fit=null, last=null; for(const c of farmSteps(FARMSET[FARMLV])){ FARMOV=c; const R2=run(); FARMOV=null; if(!R2.ok) continue; last=[R2,c]; if(R2.total+nf<=cap){ fit=[R2,c]; break; } }
+    if(cap&&R.ok&&R.total+nf>cap){ let fit=null, last=null; for(const c of farmSteps(FARMSET[FARMLV])){ FARMOV=c; const R2=run(); FARMOV=null; if(!R2.ok) continue; last=[R2,c]; if(R2.total+nf<=cap){ fit=[R2,c]; break; } }
       const pick=fit||last; if(pick){ R=pick[0]; R.farmAdj=pick[1]; R.farmOver=!fit; } } }
   lastResult=R;
   lastResult.ms=Math.round(performance.now()-t0);
@@ -377,7 +378,7 @@ function fitSeg(){const sg=document.getElementById("seg-level");sg.classList.rem
 function render(){
   if(!LV()){TMH=""; const el=document.getElementById("tm-view"); if(el) el.innerHTML=TMH; return;}
   const L=LV(), O=CUSTOM?[CUSTOM]:opts(); const X=CUSTOM||O[state.k]||O[0];
-  let h=`<label class="toggle"><input type="checkbox" id="sp-toggle"${state.sp?" checked":""}>虹色フォームも使う(能力Lv4を優先)</label>${state.sp?RBOWNUI():""}<label class="toggle"><input type="checkbox" id="ex-w"${WSPL().every(n=>state.excl.sp[n])?" checked":""}>シオサイ群島のアニモをまとめて外す(まだ行けていない人向け)</label><div class="farmrow"><span class="farmlab">農業(畑・森)の手厚さ</span><div class="seg" role="group" aria-label="農業(畑・森)の手厚さ">${[["0","標準"],["1","少し多め"],["2","多め"]].map(([v,n])=>`<button type="button" data-farm="${v}" aria-pressed="${String(+state.farm||0)===v}">${n}</button>`).join("")}</div>${typeof IBH==="function"?IBH(`<span class="ibp">畑・森の作業(耕す・植える・水やり・収穫)は、草・土・水・闇のホーム能力を持つアニモがします。作業が遅れて収穫待ちがたまるときは、手厚くすると遅れにくくなります。</span><span class="ibp">標準: 配置の作物から、畑・森の作業(耕す=土、植える=草、収穫=作物によって草か闇)を数えて、草・土・闇の体数を決めます(30分で育つ作物16区画分の作業で1体、最低3体)。水は3体以上、運搬を持たない土・草は各1体です。</span><span class="ibp">少し多め: 標準より草・土・水・闇を各1体ずつ増やし、運搬を持たない土・草を各2体にします。</span><span class="ibp">多め: 標準より草・土・水・闇を各2体ずつ増やし、運搬を持たない土・草を各2体にし、運搬の戦力も目安の1.25倍にします。</span><span class="ibp">アニモの上限を超えるときは、上限に収まるように下げて組みます。</span>`):""}</div>`+(false&&state.sp?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 虹色フォームの置き場所に注意。</b>土Lv.4の虹色フォーム(ヒスクマ・タマローラー)は、キャンパーLv.22に向けて鉱山に置いて鉱砂を貯めるのがおすすめです。それ以外の虹色フォーム(能力Lv4)のアニモは、住宅エリアの「願い星の生産」に置くのがおすすめです(早見表の「虹色フォームのアニモ(ホーム能力Lv4)はどこに置く?」)。生産エリアのアニモを減らすために住宅エリアの虹色アニモを減らすのは本末転倒なので、このチェックは、住宅エリアに置いてもまだ余っている虹色アニモがいるときに使ってください。</div>`:'')+(state.nomatch?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 早見表の配置は、性格一致が前提です。</b>植える数・加工の量・コインは、すべてのアニモの性格が施設に合っている場合で計算しています。性格を合わせないと鉱山・井戸などの生産も加工も遅くなり、早見表どおりの量にはなりません。ここでは参考として、早見表と同じ量を加工するのに必要なアニモを、性格一致なしで計算しています。</div>`:'');
+  let h=`<label class="toggle"><input type="checkbox" id="sp-toggle"${state.sp?" checked":""}>虹色フォームも使う(能力Lv4を優先)</label>${state.sp?RBOWNUI():""}<label class="toggle"><input type="checkbox" id="ex-w"${WSPL().every(n=>state.excl.sp[n])?" checked":""}>シオサイ群島のアニモをまとめて外す(まだ行けていない人向け)</label><div class="farmrow"><span class="farmlab">農業(畑・森)の手厚さ</span><div class="seg" role="group" aria-label="農業(畑・森)の手厚さ">${[["0","標準"],["1","少し多め"],["2","多め"]].map(([v,n])=>`<button type="button" data-farm="${v}" aria-pressed="${String(+state.farm||0)===v}">${n}</button>`).join("")}</div>${typeof IBH==="function"?IBH(`<span class="ibp">畑・森の作業(耕す・植える・水やり・収穫)は、草・土・水・闇のホーム能力を持つアニモがします。作業が遅れて収穫待ちがたまるときは、手厚くすると遅れにくくなります。</span><span class="ibp">標準: 配置の作物から、畑・森の作業(耕す=土、植える=草、収穫=作物によって草か闇)を数えて、草・土・闇の体数を決めます(30分で育つ作物16区画分の作業で1体分。草・土は最低3体分、闇は収穫の分だけ)。運搬も持つアニモ、草・土・闇の2つ以上を持つアニモ、加工もできるアニモは0.5体分として数えます。水は3体以上、運搬を持たない土・草は各1体です。</span><span class="ibp">少し多め: 標準より草・土・水・闇を各1体ずつ増やし、運搬を持たない土・草を各2体にします。</span><span class="ibp">多め: 標準より草・土・水・闇を各2体ずつ増やし、運搬を持たない土・草を各2体にし、運搬の戦力も目安の1.25倍にします。</span><span class="ibp">アニモの上限を超えるときは、上限に収まるように下げて組みます。</span>`):""}</div>`+(false&&state.sp?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 虹色フォームの置き場所に注意。</b>土Lv.4の虹色フォーム(ヒスクマ・タマローラー)は、キャンパーLv.22に向けて鉱山に置いて鉱砂を貯めるのがおすすめです。それ以外の虹色フォーム(能力Lv4)のアニモは、住宅エリアの「願い星の生産」に置くのがおすすめです(早見表の「虹色フォームのアニモ(ホーム能力Lv4)はどこに置く?」)。生産エリアのアニモを減らすために住宅エリアの虹色アニモを減らすのは本末転倒なので、このチェックは、住宅エリアに置いてもまだ余っている虹色アニモがいるときに使ってください。</div>`:'')+(state.nomatch?`<div class="betabox" role="note" style="margin-bottom:14px"><b>⚠ 早見表の配置は、性格一致が前提です。</b>植える数・加工の量・コインは、すべてのアニモの性格が施設に合っている場合で計算しています。性格を合わせないと鉱山・井戸などの生産も加工も遅くなり、早見表どおりの量にはなりません。ここでは参考として、早見表と同じ量を加工するのに必要なアニモを、性格一致なしで計算しています。</div>`:'');
   const DLm=!CUSTOM&&!!(state.dl&&L.daily);
   const EV=EVN();
   const LE=LVE();
@@ -414,8 +415,8 @@ function render(){
     else h+=`<p class="sumline">固定されない枠 <b>${R.total}体</b> ・ 固定枠と合わせて <b>${R.total+nf}体</b></p>`;
     if(FARMLV) h+=`<p class="foot" style="margin:0 0 6px">${FARMLV===2?`農業の手厚さ: 多め(${fmPart(FS().fm)}、運搬を持たない土・草を各${FS().nc}体、運搬の戦力は目安の${FS().hm}倍)`:`農業の手厚さ: 少し多め(${fmPart(FS().fm)}、運搬を持たない土・草を各${FS().nc}体)`}</p>`;
     else if(fmStd()) h+=`<p class="foot" style="margin:0 0 6px">農業の手厚さ: 標準(畑・森の作業量に合わせて、${fmPart(FIELDMIN)}、運搬を持たない土・草を各${FS().nc}体)</p>`;
-    if(R.farmAdj){ const a=R.farmAdj, cap=ACAP[+state.lv]; h+=`<p class="status">${a.hm>1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(${fmPart(a.fm)}、運搬を持たない土・草を各${a.nc}体、運搬の戦力は目安の${a.hm}倍)。`:a.fm===3&&a.nc===1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを標準まで下げて組みました。`:`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(${fmPart(a.fm)}、運搬を持たない土・草を各${a.nc}体)。`}</p>`; }
-    { const cap=ACAP[+state.lv]; if(FARMLV&&cap&&R.total+nf>cap&&(!R.farmAdj||R.farmOver)) h+=`<p class="status">キャンパーLv.${+state.lv}のアニモの上限(${cap}体)を超えています。手厚さを下げるか、遅れやすい作業に合わせて減らしてください。</p>`; }
+    if(R.farmAdj){ const a=R.farmAdj, cap=ACAP[+state.lv]; h+=`<p class="status">${a.nw?`アニモの上限(${cap}体)に収まるように、兼任のアニモも1体として数えて組みました。`:a.hm>1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(${fmPart(a.fm)}、運搬を持たない土・草を各${a.nc}体、運搬の戦力は目安の${a.hm}倍)。`:a.fm===3&&a.nc===1?`アニモの上限(${cap}体)に収まるように、農業の手厚さを標準まで下げて組みました。`:`アニモの上限(${cap}体)に収まるように、農業の手厚さを下げて組みました(${fmPart(a.fm)}、運搬を持たない土・草を各${a.nc}体)。`}</p>`; }
+    { const cap=ACAP[+state.lv]; if(cap&&R.total+nf>cap&&(!R.farmAdj||R.farmOver)) h+=`<p class="status">キャンパーLv.${+state.lv}のアニモの上限(${cap}体)を超えています。手厚さを下げるか、遅れやすい作業に合わせて減らしてください。</p>`; }
     for(const [f,q] of (R.farmShort||[])) h+=`<p class="status">${f}を持つアニモが足りないため、${f}は${q}体で組みました。</p>`;
     if(R.haulShort) h+=`<p class="status">運搬を持つアニモが足りないため、運搬の戦力が${R.haulShort.got.toFixed(1)}体分しかありません(目安は${R.haulShort.need.toFixed(1)}体分)。運搬持ちを足すと、畑・森の作業が遅れにくくなります。</p>`;
     if(R.ncMissing&&R.ncMissing.length) h+=`<p class="status">運搬を持たない${R.ncMissing.join('・')}持ちのアニモがいないため、収穫後の${R.ncMissing.map(f=>f==='土'?'耕し':'植え付け').join('・')}が遅れることがあります。</p>`;
