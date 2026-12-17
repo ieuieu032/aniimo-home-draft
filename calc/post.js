@@ -326,12 +326,33 @@ function make(S) {
     }
     o.proc = out;
   }
+  // 12/17 1つのレシピを n 台に分ける。2台目からは電力が残っていれば電力モード。個数は台の速さ(電力モード: pwT、アニモ: 能力Lv3・性格一致の9割)に合わせて割る
+  const anT = (r, d) => { const w = LVCH[r] ? LVCH[r][0] : (WORK[r] || [0, 0])[1]; return d * w * 100 / (PB[3 - recOf(r)] * 1.2) / 86400; };
+  function splitN(lv, o, g, n) {
+    const us = []; for (let i = 0; i < n; i++) { const c = Object.assign({}, g, { items: g.items.map(it => Object.assign({}, it)) });
+      if (i && g.pw) { const cw = (g.f in SH) ? 15 * ML(lv)[SH[g.f]] : 0; if (cw && o._pwLeft >= cw - 1e-6) { o._pwLeft -= cw; o._pwAdd = (o._pwAdd || 0) + cw; } else delete c.pw; } us.push(c); }
+    const r = g.items[0].r, sp = us.map(c => c.pw ? 1 / pwT(r, 1) : 0.9 / anT(r, 1)), tot = sp.reduce((a, b) => a + b, 0);
+    us.forEach((c, i) => { for (const it of c.items) it.d = Math.max(1, Math.round(it.d * sp[i] / tot)); }); return us;
+  }
+  function addW(o) { if (o._pwAdd) for (const a of o.areas || []) for (const r of a[1]) if (r.fac === 'パチパチ発電ポール') for (const k of ['sub', 'sub0']) if (r[k]) r[k] = r[k].replace(/\(([\d,]+)W\)/, (m, x) => `(${(+x.replace(/,/g, '') + o._pwAdd).toLocaleString('en-US')}W)`); }
+  // 12/17 切り替えなし: 1台で作りきれない量のレシピは、空いている台も使って分けて出す(前は1台だけの表示になっていた)
+  function splitOver(lv, o) {
+    const out = [];
+    const left = {}; const freeOf = f => left[f] !== undefined ? left[f] : (left[f] = FC(lv, f) - o.proc.filter(x => x.f === f && !x.lvup).length);
+    for (const g of o.proc) { if (g.lvup) { out.push(g); continue; }
+      if (g.items.length > 1) { const k = g.items.length; if (freeOf(g.f) >= k - 1) { left[g.f] -= k - 1; for (const it of g.items) out.push(Object.assign({}, g, { items: [it] })); } else out.push(g); continue; }   // 空いている台があれば、1台に1つのレシピで出す
+      const it = g.items[0], t = g.pw ? pwT(it.r, it.d) : anT(it.r, it.d) / 0.9;
+      const free = freeOf(g.f);
+      const n = Math.min(1 + free, g.pw ? (t > 1.003 ? 2 : 1) : Math.ceil(t - 0.003));
+      if (n <= 1) out.push(g); else { left[g.f] -= n - 1; out.push(...splitN(lv, o, g, n)); } }
+    o.proc = out; addW(o);
+  }
   function msUnits(lv, o, ms, opt) {   // 11/25 ユーザー: メイン＋サブ。切り替えなしの台(メイン)の空き時間に、サブを1台1つまで入れる
     const tOf = (r, d, pw) => { return pw ? pwT(r, d) : d * (ms.sec[r] || 0) / 86400; };   // 1日のうち動いている時間の割合
     const cap = pw => pw ? 1 : 0.9;
     if (ms.z) { const out = []; for (const g of o.proc) { const n = (!g.lvup && g.items.length === 1) ? (ms.z[g.items[0].r] || 1) : 1;   // 1つのレシピを2台で回すなら2台に分ける
-        if (n <= 1) { out.push(g); continue; } for (let i = 0; i < n; i++) { const c = Object.assign({}, g, { items: g.items.map(it => Object.assign({}, it, { d: Math.max(1, Math.round(it.d / n)) })) }); if (i) { const cw = (g.pw && g.f in SH) ? 15 * ML(lv)[SH[g.f]] : 0; if (cw && o._pwLeft >= cw - 1e-6) { o._pwLeft -= cw; o._pwAdd = (o._pwAdd || 0) + cw; } else delete c.pw; } out.push(c); } }
-      if (o._pwAdd) for (const a of o.areas || []) for (const r of a[1]) if (r.fac === 'パチパチ発電ポール' && r.sub) r.sub = r.sub.replace(/\(([\d,]+)W\)/, (m, x) => `(${(+x.replace(/,/g, '') + o._pwAdd).toLocaleString('en-US')}W)`);
+        if (n <= 1) out.push(g); else out.push(...splitN(lv, o, g, n)); }
+      addW(o);
       o.proc = out; }
     const subs = Object.entries(ms.sub).map(([r, d]) => [r, d]).sort((a, b) => tOf(b[0], b[1]) - tOf(a[0], a[1]));
     const byF = {}; for (const [r, d] of subs) { const f = Object.keys(S.FACS).find(f => S.FACS[f].includes(r)); if (f) (byF[f] = byF[f] || []).push([r, d]); }
@@ -380,6 +401,7 @@ function make(S) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
     levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, noPw);
+    if (!opt.ms && !opt.sw) splitOver(lv, o);
     if (opt.ms && !opt.sw) msUnits(lv, o, opt.ms, opt); delete o._pwLeft; delete o._pwAdd;   // 11/25 メイン＋サブ(電力モードの台が決まってから)
     if (opt.sw) for (const g of o.proc) if (g.pw && !g.lvup) {   // 電力モードの台は180%で止まらない: 1日のうち何%の時間で作り終わるか(使い過ぎ防止)
       for (const it of g.items) { const w = (WORK[it.r] || [0, 0])[1]; it.pct = w ? Math.max(1, Math.round(pwT(it.r, it.d) * 100)) : undefined; }
@@ -404,7 +426,7 @@ function make(S) {
     for (const [t, rows] of o.areas) for (const r of rows) if (r.sub) r.sub = r.sub.replace(/とクーラー\(([^)]+)\)の範囲が重なる所に/g, 'とクーラー($1)の両方の範囲にかかる所に');   // ui_1109.py
     return o;
   }
-  return { page, conv, levels, tidy, lvup, power, fix1103b, splitRb, tagPole };
+  return { page, conv, levels, tidy, lvup, power, fix1103b, splitRb, tagPole, splitOver, pwTx };
 }
 const API = { make };
 if (typeof module !== 'undefined') module.exports = API; else G.AniimoPost = API;
