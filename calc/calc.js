@@ -243,7 +243,8 @@ function apply(T, cond, allow) {
 }
 function rbGroup(nm) {   // 11/23 虹色の変数名 → 置けるアニモが同じ施設のグループ
   if (nm.startsWith('鉱')) return 'mine'; if (nm.startsWith('井')) return 'well';
-  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (nm.startsWith('砂城:ソフト')) return 'salt_soft';   // 12/12 ソフトクリームはジュレ系専用 if (nm.startsWith('砂城')) return 'salt';
+  if (nm.startsWith('砂城:真珠')) return 'salt_pearl'; if (nm.startsWith('砂城:ソフト')) return 'salt_soft';   // 12/12 ソフトクリームはジュレ系専用
+  if (nm.startsWith('砂城')) return 'salt';
   if (nm.startsWith('ハンモック:傘')) return 'hammock_cap';   // 11/24 金粉の傘はゼニマクラ専用なので星と分ける
   if (nm.startsWith('ハンモック')) return 'hammock'; if (nm.startsWith('わたぐも:花びら')) return 'wata_petal';
   if (nm.startsWith('わたぐも')) return 'wata'; if (nm.startsWith('風車')) return 'windmill'; return 'other';
