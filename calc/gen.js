@@ -179,7 +179,10 @@ function make(S) {
     const food = '食料は' + fd.map(([n, c]) => `${n}1日約${ceil(c)}${unit(n)}`).join('と') + 'を食料箱へ';
     const L = S.LEVEL[lv];
     const feff = k => { const [, t, md] = k.split(':'); const env = S.FOREST[t][5]; if (md === 'None') return effNone(env); return effCov(env, COMBO[md] || md) || 0.0; };
-    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? S.FROSTW[lv] : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
+    let frw = S.FROSTW ? S.FROSTW[lv] : 0;   // 12/23 森のLvの条件があるとき: スノーパインはLvの低い森に植えるものとして数える
+    if (opt.fl && opt.fl['森']) { const W = [0, 1 / 8, 8 / 30, 21 / 30, 47 / 30, 75 / 30, 122 / 30], np = Math.round(xs.filter(([k]) => k.startsWith('森:椒:')).reduce((a, [, v]) => a + v, 0));
+      const low = opt.fl['森'].filter(l => l > 0).sort((x, y) => x - y).slice(0, Math.max(1, np)); if (low.length) frw = low.reduce((a, l) => a + (W[l] || 0), 0) / low.length; }
+    let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? frw : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
     const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g);
     let pts = 0; for (const [k, v] of xs) if (k.startsWith('畑:') && (k.split(':')[1] === '大根' || k.split(':')[1] === '椒')) { const c = S.FARM[k.split(':')[1]]; pts += v * (c[0] + 2) / c[1]; }
     for (const [k, v] of xs) if (k.startsWith('森:椒:')) { const c = S.FOREST['椒']; pts += v * (c[1] + 2) / c[3]; }   // 12/10 スノーパイン(森)

@@ -284,17 +284,32 @@
   }
   // 11/29 入らなかった組み合わせを、入らないままで減らせるだけ減らす(除く範囲を広げて、解き直しの回数を減らす)
   function shrink(H, sp, opt) {
-    const n = sp.groups.map(g => g.n), t0 = Date.now(), lim = (opt && opt.maxMs) || 90000;
+    const n = sp.groups.map(g => g.n), t0 = Date.now(), lim = (opt && opt.maxMs) || 60000;
     const bad = arr => { const gs = sp.groups.map((g, i) => Object.assign({}, g, { n: arr[i] })).filter(g => g.n > 0);
       if (!gs.some(g => g.need.length > 1)) return false; return !check(H, sp.devs, gs, { ms: 800, each: 2 }).ok; };
-    for (let i = 0; i < n.length; i++) {
-      let lo = 0, hi = n[i];   // hi は入らない、lo-1 まで調べる
+    let devs = sp.cut.devs;
+    if (opt && opt.how === 'pair') {   // 12/23 重なる2台が原因とわかっているとき: ほかの設備と、それを使う物は関係ないので最初から外す(前は外さず、関係ない設備を1台足した同じ置き方をまた試していた)
+      const md = new Set([].concat(...sp.groups.filter(g => g.need.length > 1).map(g => g.need)));
+      sp.groups.forEach((g, i) => { if (!g.need.every(t => md.has(t))) n[i] = 0; }); devs = devs.filter(d => !DEVV[d[0]] || md.has(DEVV[d[0]][0])); }
+    // 先に「1種類まるごと外しても入らないか」を調べ(効き目が大きい)、残った時間で数を減らす
+    for (let i = 0; i < n.length && Date.now() - t0 < lim; i++) if (n[i] > 0) { const a = n.slice(); a[i] = 0; if (bad(a)) n[i] = 0; }
+    for (let i = 0; i < n.length; i++) if (n[i] > 1) {
+      let lo = 1, hi = n[i];   // hi は入らない、lo-1 までは入る
       while (lo < hi && Date.now() - t0 < lim) { const mid = Math.floor((lo + hi) / 2); const a = n.slice(); a[i] = mid; if (bad(a)) hi = mid; else lo = mid + 1; }
       n[i] = hi;
     }
-    return { ys: sp.cut.ys.map((y, i) => [y[0], n[i]]).filter(y => y[1] > 0), devs: sp.cut.devs };
+    return { ys: sp.cut.ys.map((y, i) => [y[0], n[i]]).filter(y => y[1] > 0), devs };
   }
-  const api = { solve, solveMIP, compose, check, shrink, specFromX, RANGE };
+  // 12/23 calc.js の envTab の表で除ける組み合わせか
+  function tabHit(sp) {
+    const cnt = t => sp.devs.filter(d => d.t === t).length, sum = (f) => sp.groups.filter(f).reduce((a, g) => a + g.n, 0), T = [13, 7, 3, 1, 0];
+    for (const [a, b] of [['H暖かい', 'C凍結'], ['H猛暑', 'C涼しい']]) { const both = g => g.need.length > 1 && g.need.includes(a) && g.need.includes(b);
+      const s = sum(g => both(g) && g.s !== 8); if (!s || !cnt(a) || !cnt(b)) continue;
+      for (const [x, o] of [[a, b], [b, a]]) { if (cnt(x) !== 1) continue; const n = sum(g => g.s === 8 && g.need.length === 1 && g.need[0] === x); if (n < 8) continue;
+        if (n > 12 || (n === 12 && s > 0) || (cnt(o) === 1 && s > T[n - 8])) return true; } }
+    return false;
+  }
+  const api = { tabHit, solve, solveMIP, compose, check, shrink, specFromX, RANGE };
   // 11/29 入らない組み合わせを先に除く式(envlay/cuts.js → validate_cuts.js: 2マス単位で全部の位置関係、上位5つとその±1を1マス単位で確かめて上げた値)。calc.js が使う
   root.ENV_PAIR_CUTS = [{"c": {"B:8": 0.2, "B:10": 0.4, "AB:10": 0.4}, "t": 3.2}, {"c": {"A:10": 0.4, "AB:8": 0.2, "AB:10": 0.4}, "t": 3.2}, {"c": {"AB:8": 0.5, "AB:10": 0.5}, "t": 5}, {"c": {"B:10": 0.625, "AB:8": 0.375}, "t": 5.125}, {"c": {"B:8": 0.286, "AB:8": 0.286, "AB:10": 0.429}, "t": 3.718}, {"c": {"A:8": 0.256, "A:10": 0.462, "AB:8": 0.282}, "t": 3.898}, {"c": {"B:4": 0.097, "AB:8": 0.435, "AB:10": 0.468}, "t": 4.616}, {"c": {"AB:4": 0.2, "AB:8": 0.4, "AB:10": 0.4}, "t": 5.6}, {"c": {"B:10": 0.348, "AB:4": 0.189, "AB:8": 0.462}, "t": 6.63}, {"c": {"B:8": 0.185, "B:10": 0.37, "AB:4": 0.148, "AB:8": 0.296}, "t": 5.106}, {"c": {"AB:4": 1}, "t": 24}, {"c": {"AB:4": 0.5, "AB:10": 0.5}, "t": 12}, {"c": {"B:8": 0.297, "B:10": 0.486, "AB:4": 0.216}, "t": 7.182}, {"c": {"B:8": 0.792, "AB:4": 0.208}, "t": 9.912}, {"c": {"B:4": 0.143, "AB:4": 0.143, "AB:8": 0.286, "AB:10": 0.429}, "t": 5.291}, {"c": {"B:4": 0.222, "B:10": 0.222, "AB:4": 0.222, "AB:8": 0.333}, "t": 7.326}, {"c": {"B:4": 0.235, "AB:4": 0.324, "AB:10": 0.441}, "t": 9.684}, {"c": {"B:4": 0.5, "AB:4": 0.5}, "t": 16}, {"c": {"B:10": 0.4, "AB:8": 0.2, "AB:10": 0.4}, "t": 3.2}, {"c": {"B:8": 0.385, "AB:10": 0.615}, "t": 5.08}, {"c": {"A:8": 0.242, "A:10": 0.485, "AB:8": 0.273}, "t": 3.941}, {"c": {"A:8": 0.385, "AB:10": 0.615}, "t": 5.08}, {"c": {"B:10": 0.455, "AB:8": 0.273, "AB:10": 0.273}, "t": 3.731}, {"c": {"B:8": 0.333, "B:10": 0.333, "AB:8": 0.333}, "t": 3.996}, {"c": {"AB:4": 0.156, "AB:8": 0.375, "AB:10": 0.469}, "t": 5.374}, {"c": {"B:4": 0.094, "B:8": 0.189, "B:10": 0.208, "AB:10": 0.509}, "t": 4.317}, {"c": {"AB:4": 0.167, "AB:8": 0.333, "AB:10": 0.5}, "t": 5.505}, {"c": {"B:10": 0.118, "AB:4": 0.176, "AB:8": 0.353, "AB:10": 0.353}, "t": 5.054}, {"c": {"AB:4": 0.5, "AB:8": 0.5}, "t": 12}, {"c": {"A:10": 0.333, "AB:4": 0.133, "AB:8": 0.267, "AB:10": 0.267}, "t": 4.596}, {"c": {"B:10": 0.667, "AB:4": 0.333}, "t": 10.328}, {"c": {"B:8": 0.333, "B:10": 0.278, "AB:4": 0.222, "AB:8": 0.167}, "t": 6.993}, {"c": {"A:4": 0.333, "AB:8": 0.667}, "t": 11.326}, {"c": {"A:4": 0.25, "AB:4": 0.25, "AB:8": 0.5}, "t": 8.5}, {"c": {"A:4": 0.5, "AB:4": 0.5}, "t": 16}];
   if (typeof module !== 'undefined') module.exports = api; else root.ENVLAY = api;
