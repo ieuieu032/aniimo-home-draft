@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=fc1222a', 'calc.js?v=fc1222a', 'gen.js?v=fc1222a', 'post.js?v=fc1222a', 'envlay.js?v=fc1222a', 'envneat.js?v=fc1222a');
+importScripts('highs.js?v=fc1223a', 'calc.js?v=fc1223a', 'gen.js?v=fc1223a', 'post.js?v=fc1223a', 'envlay.js?v=fc1223a', 'envneat.js?v=fc1223a');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1222a')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1223a')).arrayBuffer();
     H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=fc1222a')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=fc1223a')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1222a`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1223a`)).json(); return TPL[lv]; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
@@ -73,9 +73,10 @@ async function rates(e) {
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1222a')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1223a')).arrayBuffer(); H = await Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance)); return {}; } }); }
       // 12/3 決まった形で組み立てる(設備を一列・格子に、物は設備のまわりの格子に)。入らなければ今までの探し方
       const o = e.data.opt || {}; let r = ENVNEAT.solveNeat(H, e.data.devs, e.data.groups, { maxMs: o.maxMs || 20000, alt: o.alt || 0 });
+      if (!r) r = ENVLAY.compose(H, e.data.devs, e.data.groups, { maxMs: 20000 });   // 12/23 重なる2台の位置を全部試す
       if (!r) r = ENVLAY.solveMIP(H, e.data.devs, e.data.groups, o);
       postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
