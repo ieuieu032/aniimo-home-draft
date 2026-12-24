@@ -228,14 +228,15 @@ const state=new Proxy({},{get:(t,p)=>PAGEK.has(p)?__PS()[p]:TS[p], set:(t,p,v)=>
 const save=()=>{try{localStorage.setItem("aniimo-draft-team",JSON.stringify(TS));}catch(e){}};
 let HIGHS=null, highsErr=null, hLoading=false;
 // 式を裏の計算(calc/lpw.js)に渡す。まだ答えのない式に来たら NEED を投げて止まり、答えが届いたら最初からやり直す(届いた答えは LPC から取る)
-const LPC=new Map(); let LPW=null, LPQ=null, LPID=0, LPOFF=false;   // LPOFF: 「自分の条件で計算」の結果がまだ無く、編成を出さない画面
+const LPC=new Map(); let LPW=null, LPQ=null, LPID=0, LPTM=0, LPRE=0, LPOFF=false;   // LPOFF: 「自分の条件で計算」の結果がまだ無く、編成を出さない画面
 const LPX={solve(lp){ const x=LPC.get(lp); if(!x) throw {NEED:lp}; if(x.err) throw new Error(x.err); return x; }};
 function lpNew(){ const sc=document.querySelector('script[src*="s5.js"]'), q=sc&&sc.src.includes("?")?sc.src.slice(sc.src.indexOf("?")):"";
   LPW=new Worker("calc/lpw.js"+q);
-  LPW.onmessage=e=>{ const m=e.data; if(m.id!==LPID) return; if(m.fatal){ lpFail(); return; } if(LPC.size>80) LPC.delete(LPC.keys().next().value); LPC.set(LPQ,m.r); LPQ=null; if(!LPOFF) solveNow(); };
+  LPW.onmessage=e=>{ const m=e.data; if(m.id!==LPID) return; clearTimeout(LPTM); LPRE=0; if(m.fatal){ lpFail(); return; } if(LPC.size>80) LPC.delete(LPC.keys().next().value); LPC.set(LPQ,m.r); LPQ=null; if(!LPOFF) solveNow(); };
   LPW.onerror=()=>lpFail(); }
-function lpFail(){ try{LPW.terminate();}catch(e){} LPW=null; LPQ=null; HIGHS=null; loadHighsMain(); }   // 裏で動かせないときは今までどおり画面の中で
-function lpAsk(lp){ if(LPQ===lp) return; if(LPQ!==null){ try{LPW.terminate();}catch(e){} LPW=null; } LPQ=lp; LPID++; try{ if(!LPW) lpNew(); LPW.postMessage({id:LPID,lp,limit:20}); }catch(e){ lpFail(); } }
+function lpFail(){ clearTimeout(LPTM); try{LPW.terminate();}catch(e){} LPW=null; LPQ=null; HIGHS=null; loadHighsMain(); }   // 裏で動かせないときは今までどおり画面の中で
+// 35秒返事がないとき(スマホで別のアプリに切り替えている間に止められたなど)は1回だけ作り直し、それでもだめなら画面の中で
+function lpAsk(lp){ if(LPQ===lp) return; if(LPQ!==null){ try{LPW.terminate();}catch(e){} LPW=null; } LPQ=lp; LPID++; try{ if(!LPW) lpNew(); LPW.postMessage({id:LPID,lp,limit:20}); clearTimeout(LPTM); LPTM=setTimeout(()=>{ if(LPQ===null) return; if(LPRE++){ LPRE=0; lpFail(); return; } const q=LPQ; try{LPW.terminate();}catch(e){} LPW=null; LPQ=null; lpAsk(q); },35000); }catch(e){ lpFail(); } }
 function loadHighs(){ if(HIGHS||hLoading) return; hLoading=true; if(typeof Worker==="undefined"){ loadHighsMain(); return; } HIGHS=LPX; }
 function loadHighsMain(){
   const sc=document.createElement("script"); sc.src="calc/highs.js";
