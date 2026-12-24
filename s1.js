@@ -242,7 +242,7 @@ function envBlock(X){
   if(busy) body=`<p class="envmsg"><span class="cxspin"></span><span>計算中…</span> <span class="envsec">${Math.floor((Date.now()-ENVL.t0)/1000)}</span><span>秒</span></p>`;
   else if(res===null) body=`<p class="envmsg">この配置は、それぞれ必要な温度帯になるように全部を並べる置き方が見つかりませんでした。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">もう一度計算する</button></p>`;
   else if(res) body=`<div class="envfig">${envSVG(sp,res)}</div><ul class="envleg">${devLeg}${grLeg}</ul><p class="foot">何もない平らな土地に置いた場合の例です(1目盛り=1マス、点線の四角=設備の範囲)。範囲に1マスでもかかれば効果があり、それぞれ必要な温度帯になるように置いています(暖かい同士は猛暑になり、猛暑に暖かい・猛暑を重ねても猛暑のままです。クーラーも同じ)。全体の広さは約${res.box[2]}×${res.box[3]}マスです。</p>${res.n>1?`<p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}" data-envnext="1">別の例を計算する</button></p>`:""}`;
-  else body=`<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
+  else body=`${ENVL.err===k?`<p class="envmsg">計算できませんでした(計算の部品を読み込めません)。</p>`:""}<p>ヒーター・クーラーを使う畑・森・施設が全部収まる置き方を計算して、図で出します。</p><p><button type="button" class="cxbtn2 envgo" data-envgo="${encodeURIComponent(sp.key)}">配置例を計算</button></p>`;
   ENVL.cur=sp;
   return `<section class="area envlay" id="envlay"><h3>ヒーター・クーラーの置き方の例</h3>${body}</section>`;
 }
@@ -250,9 +250,10 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1225e"); }catch(e){ return; }
-    ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
-  ENVL.busy=k; ENVL.t0=Date.now(); render();
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1225f"); }catch(e){ return; }
+    ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
+    ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
+  ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
   ENVL.tm=setInterval(()=>{ const el=document.querySelector("#envlay .envsec"); if(el) el.textContent=Math.floor((Date.now()-ENVL.t0)/1000); },500);
   ENVL.w.postMessage({type:"envlay",id:k,devs:sp.devs,groups:sp.groups.map(g=>({s:g.s,n:g.n,need:g.need,key:g.key})),opt:{ms:8000,maxMs:20000,enough:20,seed:1+(ENVL.seed[sp.key]||0)*7919,alt:ENVL.seed[sp.key]||0}});
 }
@@ -350,9 +351,9 @@ function cxPanel(){
   // 11/23 ユーザー: 「レシピの切り替え」は大事な選択なので、条件の一番上に枠つきで出す(ボタンにするほどではない)
   h+=`<fieldset class="cxset"><legend>レシピの切り替え${IBH((()=>{ const cur=c.sw?3:c.ms?(c.msOwn?1:2):0, rows=[["切り替えない","なし","基準","不要"],["使い切りOKのサブだけ","少し","やや多め","不要"],["時々切り替える","少し","多め","サブだけ必要"],["こまめに切り替える","多い","一番多い","必要"]];   // 11/26 ユーザー: 3つの違いが選ぶ前に分かるように
   return `<table class="cxswt"><thead><tr><th></th><th>手間</th><th>コイン</th><th>生産回数の設定</th></tr></thead><tbody>${rows.map((r,i)=>`<tr${i===cur?' class="on"':""}>${r.map((x,k)=>k?`<td>${x}</td>`:`<th scope="row">${x}</th>`).join("")}</tr>`).join("")}</tbody></table>`+[["切り替えない","加工施設は1台1レシピで、ずっと同じレシピのままにする前提です。手間はかかりませんが、切り替える場合よりコインが少なめになることがあります。"],["使い切りOKのサブだけ","加工施設は1台ごとに、セットしっぱなしの「メイン」と、材料がたまったら使い切るまで回す「サブ」に分けます。サブには、材料をほかのレシピで使わないものだけを選ぶので、生産回数の設定はいりません。コインは「時々切り替える」より少し減ることがあります。計算は少し長くかかります。"],["時々切り替える","加工施設は1台ごとに、セットしっぱなしでいい「メイン」と、材料が余ったときに時々回す「サブ」(1台に1つまで)に分けます。サブを回さなくても、「切り替えない」の配置と同じになるだけで、材料を食い尽くすことはありません。"],["こまめに切り替える","加工施設のレシピを、1日の中で時間を分けて切り替える前提です。コインは増えますが、こまめに切り替える手間がかかります。"]].map(([n,t])=>`<span class="ibp ibsw"><b>${n}</b></span><span class="ibp">${t}</span>`).join(""); })())}</legend><label class="cxrow" style="margin:0"><select id="cx-sw" aria-label="レシピの切り替え"><option value="0"${c.sw||c.ms?"":" selected"}>切り替えない(セットしっぱなし)</option><option value="3"${!c.sw&&c.ms&&c.msOwn?" selected":""}>使い切りOKのサブだけ(メイン＋サブ)</option><option value="2"${!c.sw&&c.ms&&!c.msOwn?" selected":""}>時々切り替える(メイン＋サブ)</option><option value="1"${c.sw?" selected":""}>こまめに切り替える(コイン最大)</option></select></label><p class="foot" style="margin:6px 0 0">${c.sw?"加工施設のレシピを、1日の中で時間を分けて切り替える前提です。コインは増えますが、こまめに切り替える手間がかかります。":c.ms&&c.msOwn?"加工施設は1台ごとに、セットしっぱなしの「メイン」と、材料がたまったら使い切るまで回す「サブ」に分けます。サブには、材料をほかのレシピで使わないものだけを選ぶので、生産回数の設定はいりません。コインは「時々切り替える」より少し減ることがあります。計算は少し長くかかります。":c.ms?"加工施設は1台ごとに、セットしっぱなしでいい「メイン」と、材料が余ったときに時々回す「サブ」(1台に1つまで)に分けます。サブを回さなくても、「切り替えない」の配置と同じになるだけで、材料を食い尽くすことはありません。":"加工施設は1台1レシピで、ずっと同じレシピのままにする前提です。手間はかかりませんが、切り替える場合よりコインが少なめになることがあります。"}</p>${c.sw?`<label class="cxrow" style="margin:8px 0 0">1台で切り替えるレシピ <select id="cx-swmax">${[0,2,3,4].map(n=>`<option value="${n}"${(+c.swMax||0)===n?" selected":""}>${n?n+"つまで":"制限なし"}</option>`).join("")}</select></label>`:""}</fieldset>`;   // 11/24 ユーザー: 1台あたりのレシピ数の上限
-  { const full=(D[state.lv]&&D[state.lv].opts&&D[state.lv].opts[0]&&D[state.lv].opts[0].animo)||0;   // 11/24 ユーザー: 施設を減らす条件(占有アニモの上限)。おすすめの配置(全部入り)の体数から下げる
-    if(c.occ!==undefined&&c.occ!==""&&!cxOccList(full).includes(+c.occ)) c.occ="";   // 11/27 選べない数(古い共有リンク・保存)は全部入りに
-    if(full>1&&cxOccList(full).length) h+=`<label class="cxrow">アニモを占有する施設 <select id="cx-occ"><option value=""${c.occ?"":" selected"}>全部入り(${full}体)</option>${cxOccList(full).map(n=>`<option value="${n}"${+c.occ===n&&c.occ!==""?" selected":""}>${n}体まで(−${full-n}体)</option>`).join("")}</select></label><p class="foot" style="margin:-4px 0 10px">願い星をたくさん作りたいときなど、住宅エリアに回すアニモを増やしたい場合の選択肢です。${IBH(`<span class="ibp">体数を減らすと、その範囲でコインが一番多くなるように施設を選びます(全部入りは${full}体)。</span>`)}</p>`; }
+  { const full=(D[state.lv]&&D[state.lv].opts&&D[state.lv].opts[0]&&D[state.lv].opts[0].animo)||0;   // 11/24 ユーザー: 施設を減らす条件(占有アニモの上限)。おすすめの配置(全部使用)の体数から下げる
+    if(c.occ!==undefined&&c.occ!==""&&!cxOccList(full).includes(+c.occ)) c.occ="";   // 11/27 選べない数(古い共有リンク・保存)は全部使用に
+    if(full>1&&cxOccList(full).length) h+=`<label class="cxrow">アニモを占有する施設 <select id="cx-occ"><option value=""${c.occ?"":" selected"}>全部使用(${full}体)</option>${cxOccList(full).map(n=>`<option value="${n}"${+c.occ===n&&c.occ!==""?" selected":""}>${n}体まで(−${full-n}体)</option>`).join("")}</select></label><p class="foot" style="margin:-4px 0 10px">願い星をたくさん作りたいときなど、住宅エリアに回すアニモを増やしたい場合の選択肢です。${IBH(`<span class="ibp">体数を減らすと、その範囲でコインが一番多くなるように施設を選びます(全部使用は${full}体)。</span>`)}</p>`; }
   if(m.ev){ const [ea,eb]=cxEv(c), mx=m.slotsMax;   // 12/3 ユーザー: 2種類それぞれ1枠単位
     h+=`<div class="cxrow cxevh"><span>イベント作物の枠数${IBH(`<span class="ibp">スノーパイン・ちびショウガを植える枠の数です。スノーパインは森(植林地)、ちびショウガは畑に植えます。</span><span class="ibp">合わせて8枠(4枠ずつ)なら、デイリーで獲得できるイベント通貨で種代をまかなえます。</span>`)}</span></div>`;
     for(const [id,nm,v,o,mx1] of [["cx-evB","スノーパイン",eb,ea,m.forestMax||mx],["cx-evA","ちびショウガ",ea,eb,mx]]) h+=`<div class="cxrow cxevrow"><label for="${id}">${nm}</label><select id="${id}">${Array.from({length:Math.max(0,mx1)+1},(_,i)=>`<option value="${i}"${v===i?" selected":""}>${i?i+"枠":"なし"}</option>`).join("")}</select></div>`; }
@@ -564,7 +565,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1225e")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1225f")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -649,13 +650,13 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1225e"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1225f"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); CX.lastT=Date.now(); cxTick(); return;}
       if(d.type==="final"){cxGA(d.tl?"完了(時間の上限)":"完了"); cxFreeW(); try{ d.o=JSON.parse(JSON.stringify(d.o).split("森\uFF08植林地\uFF09").join("森(植林地)")); }catch(e){} CX.res={key:CX.key,o:d.o,final:true,tl:!!d.tl,long:!!CX.runLong}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${(d.ms/1000).toFixed(1)}秒)。`; render(); return;}
-      cxGA(d.type==="none"?"組めない":"エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?(cxCond().occ!==undefined&&cxCond().occ!==""&&!(d.why||[]).length?"この条件では配置が組めませんでした。占有アニモの上限を増やしてください。":(CXMETA[state.lv].ev&&cxCond().slots>0&&(cxCond().dev||{}).lamp===0)?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":cxMoreChanged(cxCond())?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"この条件では配置が組めませんでした。条件を変えてください。"):"計算できませんでした: "+d.err; render();};
+      cxGA(d.type==="none"?"組めない":"エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?(cxCond().occ!==undefined&&cxCond().occ!==""&&!(d.why||[]).length?"この条件では配置が組めませんでした。占有アニモの上限を増やしてください。":(CXMETA[state.lv].ev&&cxCond().slots>0&&(cxCond().dev||{}).lamp===0)?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":cxMoreChanged(cxCond())?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"この条件では配置が組めませんでした。条件を変えてください。"):/fetch|load|network|JSON|token/i.test(d.err)?"計算できませんでした(計算の部品を読み込めません)。":"計算できませんでした: "+d.err; render();};
     CX.w.onerror=e=>{cxGA("エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
   CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.t0=Date.now(); CX.n=0; CX.p=0; CX.lastT=Date.now(); CX.pShow=0; CX.envT0=0; CX.phase=""; clearInterval(CX.tm);
   CX.tm=setInterval(()=>{cxTick();},1000); render();
@@ -821,7 +822,7 @@ ${(d.made.some(x=>x.note)||d.stock.length)?`<p class="foot" style="margin:4px 0 
         <tr><td>草・土・水・闇持ち(運搬なし)</td><td>5割</td><td>-</td></tr>
         <tr><td>運搬と草・土・水・闇の両方</td><td>4割</td><td>加工に使わなかった残りの7割</td></tr>
         </tbody></table></div></li>
-      <li>運搬:運搬の戦力は、運搬Lv.2以上のアニモだけで数えています。合計が、Lv.15の全部入りの配置で3.0体分以上になるようにしています。ほかの配置は、畑・森の区画や施設の数に合わせて増減します。</li>
+      <li>運搬:運搬の戦力は、運搬Lv.2以上のアニモだけで数えています。合計が、Lv.15の全部使用の配置で3.0体分以上になるようにしています。ほかの配置は、畑・森の区画や施設の数に合わせて増減します。</li>
       <li>畑・森:草・土・水・闇は、Lv.2以上で持つアニモだけを数えて、畑・森の作業量に合わせた数を入れています(水は2〜3体)。運搬も持つアニモと、草・土・闇の2つ以上を持つアニモは0.5体分として数えます。</li>
       <li>木工台・煙突鍛造炉は、成長剤やデイリー注文などで外から入る木材・鉱砂の分を見込んで、加工量を1.2倍にして計算しています。</li>
       <li>加工は、レシピの推奨ホーム能力Lv以上のアニモだけを使います。加工の速さは推奨Lvとの差で決まり、同じなら100%、1つ上なら300%、2つ上なら400%、3つ上なら500%です(性格一致でさらに1.2倍)。能力Lv4(虹色フォーム)も同じ式で、推奨Lv3のレシピなら300%、推奨Lv2なら400%です。</li>

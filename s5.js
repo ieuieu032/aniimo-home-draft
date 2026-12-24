@@ -158,7 +158,8 @@ function solveCore1(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1
   const farm=g=>['草','闇','土','水'].some(k=>g.ab[k]);
   let cand=groups.filter(g=>capOf(g)>0 && (T.some(t=>g.ab[t.ab])||FIELD.some(f=>g.ab[f])||g.carry));
   const relAb=new Set([...T.map(t=>t.ab),...FIELD]);
-  const useG=cand.filter(g=>!cand.some(h=>h!==g && (!h.special||g.special) && h.carry===g.carry && h.hv===g.hv && farm(h)===farm(g) && capOf(h)>=6 &&
+  const fcr=(g,k)=>(g.ab[k]||0)<2?0:(FS().nw||!FWF.includes(k))?1:(g.hv||FWF.filter(q=>(g.ab[q]||0)>=2).length>=2)?0.5:1;   // 12/25 畑・森で何体分に数えるか
+  const useG=cand.filter(g=>!cand.some(h=>h!==g && haulf(h)>=haulf(g)-1e-9 && FIELD.every(k=>fcr(h,k)>=fcr(g,k)) && (!h.special||g.special) && h.carry===g.carry && h.hv===g.hv && farm(h)===farm(g) && capOf(h)>=6 &&
       REL.every(k=>(h.ab[k]||0)>=(g.ab[k]||0)) && (REL.some(k=>(h.ab[k]||0)>(g.ab[k]||0)) || h.id<g.id)));
   const obj=[], st=[], bounds=[], gen=[];
   const C={}; const add=(c,term)=>{(C[c]=C[c]||[]).push(term);};
