@@ -238,12 +238,12 @@ function apply(T, cond, allow) {
     // 12/23 8マス物で片方の範囲がほとんど埋まるときの表(重なりに置ける4・10マス物の合計: 8個→13、9→7、10→3、11→1、12→0)
     if (cond.envTab) for (const [z, h1] of [['A', hi], ['B', ci]]) {
       const s8 = zv[z]['8'], s = (zv.AB['4'] || []).concat(zv.AB['10'] || []); if (!s8 || !s.length) continue;
-      const y = []; for (const k of [9, 10, 11, 12]) { V.push([`表${k}:${z}:${a}${b}`, 0, 1, 1, 0]); y.push(V.length - 1); }
-      for (let k = 1; k < 4; k++) R.push([[[y[k], 1], [y[k - 1], -1]], -Infinity, 0]);
-      R.push([s8.map(i => [i, 1]).concat(y.map(i => [i, -1]), [[h1, -M], [ui, 2 * M]]), -Infinity, 8 + M]);
-      R.push([s.map(i => [i, 1]).concat([[y[0], 6], [y[1], 4], [y[2], 2], [y[3], 1], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 13 + M]);
-      R.push([(zv.AB['4'] || []).map(i => [i, 1]).concat((zv.AB['10'] || []).map(i => [i, 2]), [[y[0], M], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 7 + 2 * M]);   // 9個のときは、10マス物は2個分
-      R.push([s.map(i => [i, 1]).concat([[y[3], M], [h1, -M], [ui, 2 * M]]), -Infinity, 2 * M]);   // 12個なら、相手が何台でも重なりには置けない
+      const y = []; for (const k of [8, 9, 10, 11, 12]) { V.push([`表${k}:${z}:${a}${b}`, 0, 1, 1, 0]); y.push(V.length - 1); }
+      for (let k = 1; k < 5; k++) R.push([[[y[k], 1], [y[k - 1], -1]], -Infinity, 0]);
+      R.push([s8.map(i => [i, 1]).concat(y.map(i => [i, -1]), [[h1, -M], [ui, 2 * M]]), -Infinity, 7 + M]);
+      R.push([s.map(i => [i, 1]).concat([[y[0], 11], [y[1], 6], [y[2], 4], [y[3], 2], [y[4], 1], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 24 + M]);   // 7個までは表なし(24=4マス物の上限)
+      R.push([(zv.AB['4'] || []).map(i => [i, 1]).concat((zv.AB['10'] || []).map(i => [i, 2]), [[y[1], M], [hi, -M], [ci, -M], [ui, 3 * M]]), -Infinity, 7 + 2 * M]);   // 9個のときは、10マス物は2個分
+      R.push([s.map(i => [i, 1]).concat([[y[4], M], [h1, -M], [ui, 2 * M]]), -Infinity, 2 * M]);   // 12個なら、相手が何台でも重なりには置けない
     }
   }
   const rows = R.filter((r, i) => !drop.has(i));

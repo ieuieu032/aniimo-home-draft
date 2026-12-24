@@ -95,6 +95,12 @@ function make(S) {
     for (const [fac, names, key] of CH) {
       const per = o[key] * 1440; let div = 1; let gs = [];
       for (let st = 1; st <= n; st++) { div *= RATIO[st]; const g = { f: fac, items: [{ r: names[st], d: pyround(per / div), ins: names[st - 1] }], lvup: true }; if (lv >= 12) g.lv = st === n ? st : `${st}〜${n}`; gs.push(g); }
+      // 12/24 ユーザー: 1段目がアニモ1体(能力Lv3・9割稼働、外から1割入る)で1台に収まらないときは2台に分け、量の少ない後ろの2段を1台で切り替える
+      if (nb < 5 && n >= 3 && nb === n && gs[0].items[0].d * LVX * 34 / 3.6 / 86400 > 0.9 + 1e-9) {
+        const g1 = gs[0], ga = Object.assign({}, g1, { items: [Object.assign({}, g1.items[0], { d: pyround(g1.items[0].d / 2) })], sub: `${names[1]}は量が多く、1台では追いつかないので2台で作る。` }), x = gs[n - 2], y = gs[n - 1];
+        const gc = { f: fac, items: [x.items[0], y.items[0]], lvup: true, sub: `${names[n - 1]}と${names[n]}は量が少ないので、1台でレシピを切り替えて作る。` }; if ('lv' in y) gc.lv = y.lv;
+        o.proc = o.proc.concat([ga, Object.assign({}, ga)], gs.slice(1, n - 2), [gc]); continue;
+      }
       if (nb >= 5 && n === 5) {
         // 12/12 Lv.22〜 5段・5台: 切り替えなしは1台1レシピ(1段目が1台で追いつかないときは2台にして、4段目と5段目を1台で切り替え)。切り替えありは1段目を4台に分けて、残り4段を1台で切り替え
         const first = names[1], d1 = gs[0].items[0].d, g1 = gs[0];
