@@ -106,8 +106,9 @@ function make(S) {
     if (lv >= 15) {
       const p4 = pyround(g('電:鉱4')), p5 = pyround(g('電:鉱5'));
       if (opt.mx && !p4) {   // 11/25 鉱山のLvを下げたとき: 電力モードの枠を Lv の高い鉱石から順に
-        let left5 = p5; for (const [t, rows] of findArea('鉱山')) for (const p of ['銀鉱石', '宝石', '石英鉱石', '銅鉱石']) for (const rw of rows) if (rw.p === p && left5 > 0) {
-          const q = Math.min(left5, rw.n); left5 -= q; rw._pq = q; rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)' + (rw.sub ? '。' + rw.sub : ''); }
+        const RK = { '銀鉱石': '鉱:銀', '宝石': '鉱:宝石', '石英鉱石': '鉱:石英', '銅鉱石': '鉱:銅' };
+        let left5 = p5 - ['鉱山', '鉱:粘土', '鉱:岩石'].reduce((a, k) => a + pyround(g('電遅:' + k)), 0); for (const [t, rows] of findArea('鉱山')) for (const p of ['銀鉱石', '宝石', '石英鉱石', '銅鉱石']) for (const rw of rows) if (rw.p === p && left5 > 0) {
+          const q = Math.min(left5, rw.n - pyround(g('虹:' + RK[p]))); if (q <= 0) continue; left5 -= q; rw._pq = q; rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)' + (rw.sub ? '。' + rw.sub : ''); }
         for (const [t, rows] of findArea('鉱山')) for (const [p, k] of [['貝殻', '鉱山'], ['粘土', '鉱:粘土'], ['岩石', '鉱:岩石']]) for (const rw of rows) if (rw.p === p) { const q = Math.min(pyround(g('電遅:' + k)), rw.n); if (q) rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)' + (rw.sub ? '。' + rw.sub : ''); }
       } else for (const [t, rows] of findArea('鉱山')) for (const rw of rows) {
         if (rw.p === best) { const q = Math.min(p5, rw.n); rw._pq = q; rw.sub = (q ? (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)' : '') + (rw.sub ? '。' + rw.sub : ''); }
@@ -137,9 +138,9 @@ function make(S) {
       const nwell = pyround(g('井:高速清水')); const aroma = g('作:上級レモンアロマ') > 1e-4;
       const mix3 = (lv === 12) && nwell >= 1 && aroma && !((opt && opt.hum) || []).includes('井:高速清水') && !xs.some(([k, v]) => /^虹:(鉱|井)/.test(k) && v > 0.5) && !(opt.oreCut > 1e-6);   // 11/27 キャラが放置で作業する井戸は電力モードにしない   // WELL3 なし(11/22〜 施設は全部最大Lv)
       const mix14 = false; const mpw = mix3 ? 3 : npw0; const wpw = mix3 ? 1 : 0; const npw = npw0;
-      const mlow = !!(opt.mx && areas.some(a => a[0] === '鉱山' && a[1].filter(r2 => r2.p === '銅鉱石').reduce((s, r2) => s + r2.n, 0) < mpw));   // 12/23 鉱山のLvを下げたとき: 電力モードの枠を Lv の高い鉱石から順に(W数は post.js が鉱山のLvで数える)
+      const cuRb = pyround(g('虹:鉱:銅')); const mlow = !!(opt.mx && areas.some(a => a[0] === '鉱山' && a[1].filter(r2 => r2.p === '銅鉱石').reduce((s, r2) => s + r2.n, 0) - cuRb < mpw));   // 12/23 鉱山のLvを下げたとき: 電力モードの枠を Lv の高い鉱石から順に(W数は post.js が鉱山のLvで数える)
       if (mlow) { let left = mpw; const rows = areas.find(a => a[0] === '鉱山')[1]; for (const p of ['銅鉱石', '貝殻', '粘土', '岩石']) for (const rw of rows) if (rw.p === p && left > 0) {
-        const q = Math.min(left, rw.n, opt.pwSlow && p !== '銅鉱石' ? (opt.pwSlow[p] || 0) : 99); if (!q) continue; left -= q; rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)。' + (rw.sub || ''); } }
+        const q = Math.min(left, rw.n, p === '銅鉱石' ? rw.n - cuRb : opt.pwSlow ? (opt.pwSlow[p] || 0) : 99); if (q <= 0) continue; left -= q; rw.sub = (rw.n > q ? `うち${q}枠は` : '') + '電力モード(アニモ不要)。' + (rw.sub || ''); } }
       for (const [t, rows] of areas) {
         if (t === '鉱山' && !mlow) for (const rw of rows) if (rw.p === (lv >= 21 ? '銀鉱石' : lv >= 18 ? '宝石' : lv >= 15 ? '石英鉱石' : '銅鉱石')) rw.sub = `うち${mpw}枠は電力モード(アニモ不要)。` + rw.sub;
         if (t === '井戸' && wpw) for (const rw of rows) if (rw.p === '高速レシピ・清水') { const head = rw.n <= wpw ? '電力モード(アニモ不要)' : `うち${wpw}つは電力モード(アニモ不要)`; rw.sub = head + (rw.sub ? '。' + rw.sub : ''); }

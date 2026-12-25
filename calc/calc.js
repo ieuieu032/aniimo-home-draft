@@ -279,8 +279,8 @@ function apply(T, cond, allow) {
     if (rbm.length) R.push([rbm.concat(mine.map(([i]) => [i, -1]), e), -Infinity, 0]);
     // 推奨Lv1・2 の鉱石は電力モード(120%)だとアニモより遅い。gen は Lv の高い鉱石から順に電力にする
     const lo = [['鉱山', '貝殻', 0.096, 0.512], ['鉱:粘土', '粘土', 0.16, 0.256], ['鉱:岩石', '岩石', 0.48, 0.24]].filter(a => T.ix[a[0]] !== undefined), ds = [];
-    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); R.push([[[d, 1], [T.ix[nm], -1]], -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
-    R.push([e.concat(ds, ['鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], -1])), -Infinity, 0]);
+    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); const rv = T.ix['虹:' + nm]; R.push([[[d, 1], [T.ix[nm], -1]].concat(rv !== undefined ? [[rv, 1]] : []), -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
+    R.push([e.concat(ds, ['鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], -1]), ['虹:鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], 1])), -Infinity, 0]);
   }
   for (const [w, it, c] of [['井戸水', '井戸水', 0.6], ['通常井戸水', '井戸水', 0.4], ['清水', '清水', 0.128]]) { const i = T.ix['電井:井:' + w]; if (i !== undefined && T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([i, -c]); }
   const rows = R.filter((r, i) => !drop.has(i));
