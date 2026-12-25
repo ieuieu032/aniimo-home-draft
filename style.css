@@ -39,7 +39,7 @@ h1{font-size:1.75rem;font-weight:900}
 .ctl{display:flex;align-items:center;gap:6px}
 .row.proc{grid-template-columns:minmax(9em,1fr) 2.6fr}
 .row.proc .to div{padding:1px 0}
-.row.proc .to .d{color:var(--muted);font-size:.8rem;margin-left:6px}
+.row.proc .to .d{white-space:nowrap;color:var(--muted);font-size:.8rem;margin-left:6px}
 @media (max-width:560px){.row.proc{grid-template-columns:1fr}}
 .seg-label{white-space:nowrap}
 @media (max-width:440px){.seg button{padding:6px 12px}}
@@ -313,6 +313,7 @@ html[lang="ja"] [data-i18n-only]{display:none}
 #team .xlist{display:flex;flex-direction:column;gap:6px}
 #team .xitem{display:flex;justify-content:space-between;align-items:center;gap:10px;background:var(--x-bg);color:var(--x-ink);border-radius:8px;padding:6px 10px;font-size:.88rem}
 #team .xitem span{min-width:0}
+#team .xitem .btn{flex-shrink:0;white-space:nowrap}
 #team .toggle{display:inline-flex;align-items:center;gap:8px;font-size:.88rem;cursor:pointer}
 #team .toggle input{width:1.1em;height:1.1em;accent-color:var(--accent)}
 #team .lvline{font-size:.88rem;line-height:1.6;margin:2px 0}

@@ -472,7 +472,7 @@ function render(){
   // exclusion list
   const WA=WSPL(), WALL=WA.every(n=>state.excl.sp[n]); const xs=[...(WALL?[{k:'w',id:'w',label:`シオサイ群島のアニモ(${WA.length}種):持っていない`}]:[]),...Object.keys(state.excl.sp).filter(n=>!(WALL&&WA.includes(n))).map(n=>({k:'sp',id:n,label:NML(n)+':持っていない'})),...Object.entries(state.excl.g).map(([key,c])=>({k:'g',id:key,label:key.split('／').map(NML).join('／')+':'+(c===0?'持っていない':c+'体まで')}))];
   h+=`<h4 class="tsub" id="xl">除外リスト <small>${xs.length?xs.length+'件':'なし'}</small></h4>`;
-  h+= xs.length?`<div class="xlist">${xs.map(x=>`<div class="xitem"><span>${x.label}</span><button type="button" class="btn" data-un="${x.k}" data-id="${esc(x.id)}">解除</button></div>`).join("")}<div><button type="button" class="btn" id="un-all">すべて解除</button></div></div>`:`<p class="foot" style="margin:0">持っていないアニモは、固定されない枠の「持っていない」ボタンや「持っている数」で外せます。外したアニモはここに並び、いつでも元に戻せます。</p>`;
+  h+= xs.length?`<p class="foot" style="margin:0 0 8px">固定枠の候補には反映されません。置けるアニモがいない施設は、「自分の条件で計算」で施設のLvを「未購入」にすると、使わない配置を出せます。</p><div class="xlist">${xs.map(x=>`<div class="xitem"><span>${x.label}</span><button type="button" class="btn" data-un="${x.k}" data-id="${esc(x.id)}">解除</button></div>`).join("")}<div><button type="button" class="btn" id="un-all">すべて解除</button></div></div>`:`<p class="foot" style="margin:0">持っていないアニモは、固定されない枠の「持っていない」ボタンや「持っている数」で外せます。外したアニモはここに並び、いつでも元に戻せます。</p>`;
   h+=`<ul class="notes"><li>実際は作業の合間の移動などもあるので、目安として使ってください(計算の前提は下)。</li></ul></div>`;
   TMH=h; const el=document.getElementById("tm-view"); if(el) el.innerHTML=h;
   save();
