@@ -371,6 +371,9 @@ function make(S) {
     for (const [r] of subs) for (const k of Object.keys(S.INS[r] || {})) (users[k] = users[k] || new Set()).add(r);
     const keep = new Set(((opt || {}).must || []).concat(o.foodN ? [o.foodN] : [])); const fm = (o.food || '').match(/食料は(.+?)1日約/); if (fm) keep.add(fm[1]);
     const own = r => { const ks = Object.keys(S.INS[r] || {}); return ks.length > 0 && ks.every(k => users[k].size === 1 && !keep.has(k)); };
+    // 12/25 Lv.10・11: 1台に「メイン」が2つ並んでいた → 空いている台に分ける
+    for (const g of o.proc.slice()) while (!g.lvup && g.items.length > 1 && o.proc.filter(x => x.f === g.f && !x.lvup).length < FC(lv, g.f)) {
+      const it = g.items.pop(), n = Object.assign({}, g, { items: [it] }); if (g.lv !== undefined) { n.lv = label(lv, n); g.lv = label(lv, g); } o.proc.splice(o.proc.indexOf(g) + 1, 0, n); }
     let pwAdd2 = 0;
     for (const [f, ss] of Object.entries(byF)) {
       let free = FC(lv, f) - o.proc.filter(g => g.f === f && !g.lvup).length;
