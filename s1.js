@@ -165,7 +165,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp||ENVL.busy) return;
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1225i"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1225k"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -463,6 +463,7 @@ if (typeof module !== 'undefined') module.exports = API; else G.AniimoPlan = API
 
 const CXPRICE={"畑": [10, 60, 700, 6200, 23500, 107000, 480000, 2180000], "森": [90, 400, 8200, 49000, 199000, 910000], "鉱山": [320, 4200, 31000, 143000, 340000, 910000, 2550000], "井戸": [1100, 20000, 98000, 240000, 720000, 1820000], "潮の砂城": [1500, 9800, 81000, 486800, 2280000], "ミツドリハウス": [4200, 269000], "わたぐも草ベッド": [18100, 81000, 320000], "星降るハンモック": [54000, 546000], "花舞風車": [453000], "メリーゴーランド式ミル": [170, 1800, 16000, 81000, 320000, 910000, 2180000], "作業台": [320, 1800, 8200, 31000, 143000, 340000, 910000, 1450000, 3040000], "メロディ乾燥機": [540, 1800, 8200, 36000, 143000, 300000, 910000, 2180000], "クレーンゲーム式コンロ": [540, 1800, 8200, 31000, 143000, 480000, 960000], "観覧車ふう糸車": [8200, 16300, 85000, 360000, 1090000], "蓄音機ふう調香台": [4200, 12300, 27000, 149000, 400000, 720000, 2850000], "ポンポン醸造樽": [4200, 14000, 61000, 270000, 720000, 2850000], "煮込み鍋": [1200, 12300, 16000, 72000, 230000, 910000, 2180000], "大火力かまど": [5900, 16300, 61000, 240000, 680000, 2850000], "熟成漬け込み樽": [5900, 16300, 61000, 240000, 720000, 1640000], "発電ポール": [21000, 45000, 120000, 340000, 720000], "ヒーター": [8200], "クーラー": [8200], "日光ランプ": [15700]}, CXGOAL={"2": [25, 0, 800], "3": [100, 120, 2900], "4": [550, 250, 7300], "5": [1300, 700, 32000], "6": [2320, 2880, 69000], "7": [8800, 5120, 180000], "8": [12160, 6400, 260000], "9": [16000, 19200, 510000], "10": [20480, 22400, 680000], "11": [58240, 30720, 1060000], "12": [78720, 48640, 1930000], "13": [101760, 67840, 2620000], "14": [199680, 76800, 3760000], "15": [245760, 158720, 4900000], "16": [322560, 194560, 8630000], "17": [409600, 266240, 11600000], "18": [819200, 450560, 17100000], "19": [1003520, 552960, 20800000], "20": [1699840, 942080, 34300000], "21": [2437120, 2703360, 52600000], "22": [3031040, 3194880, 98830000]};
 const CXP={busy:false, res:null, ws:[], id:0, done:0, total:0, ph:"", t0:0, tm:0};
+function cxpNum(t){ t=String(t).normalize("NFKC").replace(/[,、\s]/g,""); const m=t.match(/^(?:(\d+(?:\.\d+)?)億)?(?:(\d+(?:\.\d+)?)[万萬만])?(\d+)?/); return m&&(m[1]||m[2])?String(Math.round((+m[1]||0)*1e8+(+m[2]||0)*1e4+(+m[3]||0))):t.replace(/[^0-9]/g,"").slice(0,12); }
 function cxpCoin(){ try{ const v=localStorage.getItem("aniimo-draft-cxpcoin"); return v===null?"":v; }catch(e){ return CXP.coin||""; } }
 function cxpState(c,m){   // 今の施設の状態: {施設名: [1台ずつのLv(0=未購入)]} と最大Lv
   const S={}, MAX={}, A=cxFlArr(c,m);
@@ -479,7 +480,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1225i")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1225k")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -549,7 +550,7 @@ document.getElementById("view").addEventListener("click",e=>{
   const b=e.target.closest("[data-cxpshow]"); if(b&&CXP.res){ const i=+b.dataset.cxpshow, St=i<0?JSON.parse(CXP.res.base):CXP.res.r.states[i]; if(!St) return; const m=CXMETA[state.lv]; cxpApply(cxCond(),m,JSON.parse(JSON.stringify(St))); render(); cxRun(); const g=document.getElementById("cx-go"); if(g) g.scrollIntoView({block:"center"}); }
 });
 document.getElementById("view").addEventListener("change",e=>{ if(e.target.id!=="cxp-mode") return; CXP.mode=e.target.value; try{ localStorage.setItem("aniimo-draft-cxpmode",e.target.value); }catch(_){} });
-document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=e.target.value.replace(/[^0-9]/g,""); CXP.coin=v; try{ localStorage.setItem("aniimo-draft-cxpcoin",v); }catch(_){} });
+document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=cxpNum(e.target.value); CXP.coin=v; try{ localStorage.setItem("aniimo-draft-cxpcoin",v); }catch(_){} });
 
 // 12/3 ユーザー: 施設のLvを前のLvの最大に(Lvが上がった直後の状態)
 function cxFlPrev(){ const m=CXMETA[state.lv], P=CXMETA[String(+state.lv-1)]; if(!P) return; const S={};
@@ -564,7 +565,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1225i"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1225k"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}

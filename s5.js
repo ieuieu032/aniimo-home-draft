@@ -356,7 +356,7 @@ function rbFixAlloc(X,use){ if(!(state.sp&&state.rbm==='own')) return null;
   return {rows:out,own};
 }
 // 12/14 名前と読点を同じ行に(スマホで「、」が行頭に来ないように)
-const JNW=a=>a.map((x,i)=>i<a.length-1?`<span class="nw">${x}、</span>`:x).join('');
+const JNW=a=>a.map((x,i)=>i<a.length-1?`<span class="nw">${x}、</span><wbr>`:x).join('');
 function rbFixBody(ra,fl,r){ const L=[];
   if(ra.al.length) L.push(`<div class="lvline rbal"><span class="lvtag">Lv.4</span>${JNW(ra.al.map(([x,k])=>NMA(x+'(虹色)')+(+r.n>1?'×'+k:'')))}</div>`);
   if(ra.short>0){ if(ra.RBF) L.push(`<span class="status err" style="display:block">選んだ虹色フォームでは${ra.short}体足りません</span>`);
