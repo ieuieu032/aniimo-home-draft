@@ -317,7 +317,7 @@ function fixedLists(row){
 }
 const DMODES=[["A","先取りで集める"],["B","森以外を集め直す"],["C","森も集め直す"]], DMN=()=>(DMODES.find(m=>m[0]===(state.dm||"A"))||DMODES[0])[1];
 function DSEL(L){return (state.dm&&state.dm!=="A"&&L.daily.modes&&L.daily.modes[state.dm])||L.daily;}
-function EVN(){const L=LV(); return (!(state.dl&&L.daily)&&state.ev&&L["ev"+state.ev])?+state.ev:0;}   // 10/17 イベント作物4枠・6枠
+function EVN(){const L=LV(); return (state.dl&&L.daily)||!L.ev8?0:(state.ev&&L["ev"+state.ev])?+state.ev:8;}   // 10/17 イベント作物4枠・6枠
 function LV1(){const L=LV(),E=EVN(); if(!E) return L; const e=L["ev"+E]; return Object.assign({},L,{opts:e.opts,alt:e.alt,alt2:e.alt2,rb:e.rb,rbb:e.rbb});}
 function RBN(){const L=LV1(); return (!(state.dl&&L.daily)&&state.rbv&&L[state.rbv])?state.rbv:"";}   // 11/4 虹色フォームの配置
 function LVE(){const L=LV1(),R=RBN(); return R?Object.assign({},L,{opts:L[R].opts,alt:L[R].alt,alt2:L[R].alt2}):L;}   // 11/23 虹色でも雷Lv3(alt)   // 11/4 8枠でも未解放などのチェック
