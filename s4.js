@@ -59,6 +59,7 @@ let obs=null, busy=false;
 function apply(root){ if(LANG==="ja") return; busy=true; try{walk(root); esLv(root);}finally{busy=false;} if(obs) obs.takeRecords(); }
 function setLang(l){
   if(!DICT[l]&&l!=="ja") l="ja";
+  try{ const u=new URL(location.href); if(u.searchParams.has("lang")&&u.searchParams.get("lang")!==l){ u.searchParams.set("lang",l); history.replaceState(null,"",u); } }catch(e){}
   busy=true; restore(document.body); if(document.title.__ja){} busy=false; if(obs) obs.takeRecords();
   LANG=l; try{localStorage.setItem(STORE,l);}catch(e){}
   document.documentElement.lang=l;
