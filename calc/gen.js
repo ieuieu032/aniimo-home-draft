@@ -134,7 +134,7 @@ function make(S) {
     } else if (lv >= 12 && nmine >= 4) {
       const npw0 = lv >= 15 ? 4 : ((lv >= 14 && nmine >= 5) ? 5 : 4);
       const nwell = pyround(g('井:高速清水')); const aroma = g('作:上級レモンアロマ') > 1e-4;
-      const mix3 = (lv === 12) && nwell >= 1 && aroma && !((opt && opt.hum) || []).includes('井:高速清水');   // 11/27 キャラが放置で作業する井戸は電力モードにしない   // WELL3 なし(11/22〜 施設は全部最大Lv)
+      const mix3 = (lv === 12) && nwell >= 1 && aroma && !((opt && opt.hum) || []).includes('井:高速清水') && !xs.some(([k, v]) => /^虹:(鉱|井)/.test(k) && v > 0.5);   // 11/27 キャラが放置で作業する井戸は電力モードにしない   // WELL3 なし(11/22〜 施設は全部最大Lv)
       const mix14 = false; const mpw = mix3 ? 3 : npw0; const wpw = mix3 ? 1 : 0; const npw = npw0;
       const mlow = !!(opt.mx && areas.some(a => a[0] === '鉱山' && a[1].filter(r2 => r2.p === '銅鉱石').reduce((s, r2) => s + r2.n, 0) < mpw));   // 12/23 鉱山のLvを下げたとき: 電力モードの枠を Lv の高い鉱石から順に(W数は post.js が鉱山のLvで数える)
       if (mlow) { let left = mpw; const rows = areas.find(a => a[0] === '鉱山')[1]; for (const p of ['銅鉱石', '貝殻', '粘土', '岩石']) for (const rw of rows) if (rw.p === p && left > 0) {
@@ -183,7 +183,7 @@ function make(S) {
     if (opt.fl && opt.fl['森']) { const W = [0, 1 / 8, 8 / 30, 21 / 30, 47 / 30, 75 / 30, 122 / 30], np = Math.round(xs.filter(([k]) => k.startsWith('森:椒:')).reduce((a, [, v]) => a + v, 0));
       const low = opt.fl['森'].filter(l => l > 0).sort((x, y) => x - y).slice(0, Math.max(1, np)); if (low.length) frw = low.reduce((a, l) => a + (W[l] || 0), 0) / low.length; }
     let wood = 0; for (const [k, v] of xs) if (k.startsWith('森:')) { const t = k.split(':')[1]; wood += v * (t === '椒' && S.FROSTW ? frw : S.FOREST[t][2] / S.FOREST[t][3]) * feff(k); }   // 12/10 スノーパインの木材は最大木材と同じ
-    const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g);
+    const ore = pyround(g('鉱:銀')) * 165 / 25 + pyround(g('鉱:宝石')) * 122 / 25 + pyround(g('鉱:石英')) * S.MINE_QUARTZ[1] + pyround(g('鉱:銅')) * S.MINE_COPPER[1] + pyround(g('鉱山')) * S.MINE_SHELL[1] + pyround(g('鉱:岩石')) * 3 / 6.25 + pyround(g('鉱:粘土')) * 16 / 17.857 + rbOre(g) - ((opt && opt.oreCut) || 0);   // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした分は遅い
     let pts = 0; for (const [k, v] of xs) if (k.startsWith('畑:') && (k.split(':')[1] === '大根' || k.split(':')[1] === '椒')) { const c = S.FARM[k.split(':')[1]]; pts += v * (c[0] + 2) / c[1]; }
     for (const [k, v] of xs) if (k.startsWith('森:椒:')) { const c = S.FOREST['椒']; pts += v * (c[1] + 2) / c[3]; }   // 12/10 スノーパイン(森)
     for (const [o, pt] of Object.entries(PTSET)) pts += g('作:' + o) * pt;

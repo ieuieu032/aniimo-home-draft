@@ -383,7 +383,7 @@ function make(S) {
       for (const [r, d0] of ss) { let d = d0;
         while (d >= 0.5) { const g = ms_.filter(g => !g._sub && g._idle > 0.005).sort((a, b) => b._idle - a._idle)[0]; if (!g) break;
           const per = tOf(r, 1, g.pw), n = Math.min(d, per > 0 ? g._idle / per : d); const take = (n < d && d - n < 0.5) ? d : n;
-          g._sub = 1; g.items.push({ r, d: Math.max(1, Math.round(take)), sub: 1, pct: Math.max(1, Math.round(tOf(r, take, g.pw) * 100)) }); d -= take; }
+          g._sub = 1; g.items.push({ r, d: Math.max(1, Math.round(take)), sub: 1, pct: Math.max(1, Math.round(tOf(r, take, g.pw) * 100)) }); if (g.lv !== undefined && lv >= 12) g.lv = label(lv, g); d -= take; }
         if (d >= 0.5) { const g = { f, items: [{ r, d: Math.round(d), sub: 1, pct: Math.max(1, Math.round(tOf(r, d) * 100)) }], _sub: 1 }; g.lv = label(lv, g); ms_.push(g); const at = o.proc.map(x => x.f).lastIndexOf(f); o.proc.splice(at + 1, 0, g); } }   // 入る台がなければ、サブだけの台(念のため)
       for (const g of ms_) { delete g._idle; delete g._sub; }
     }

@@ -148,12 +148,14 @@ function apply(T, cond, allow) {
         V.push(['メ有:' + r, 0, 1, 1, 0]); const ai = V.length - 1; R.push([[[ki, 1], [ai, -2 / 1440]], 0, Infinity]);   // メインが何か作っている(1日2個以上)
         V.push(['メ台:' + r, 0, cnt, 0, 0]); const yi = V.length - 1; R.push([[[yi, 1], [zi, -1]], -Infinity, 0]); R.push([[[yi, 1], [ai, -cnt]], -Infinity, 0]); ys.push([yi, -1]);   // サブを入れられるのは、メインが動いている台だけ
         if (V[ki][2] <= 0 || ptsV.has('作:' + r)) continue;
+        const q = T.vlv && T.vlv[zi]; if (q && fl && fl[q[0]] && !nOf(q[0], q[1])) continue;
         V.push(['サブ:' + r, 0, Infinity, 0, 0]); const si = V.length - 1; time.push([si, 1 / c0]); dom.push([si, 1 / c0]);
         for (const [k, c] of T._bal[r] || []) { R[T.bal_row[k]][0].push([si, c]); if (c < 0) (subUse[k] = subUse[k] || []).push([si, -c]); }
         V.push(['サ有:' + r, 0, 1, 1, 0]); const bi = V.length - 1; R.push([[[si, 1], [bi, -cnt * c0 * 2]], -Infinity, 0]); sbs.push([bi, 1]);
         R.push([[[zi, 1], [bi, cnt]], -Infinity, cnt]); }   // メインにしたレシピはサブにしない(同じレシピならメインを多めに回すだけになるので)
       if (time.length) R.push([time.concat(zs), -Infinity, 0]);   // メインの台の時間(メイン+サブ) ≦ 台数
       if (dom.some(([i, c]) => c > 0)) R.push([dom, -Infinity, 0]);   // サブは時々: サブの時間はメインの時間まで
+      if (fl && T.vlv) for (const k of new Set(sbs.map(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1]))) { const h = sbs.filter(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1] >= k); const f = h.length && (T.vlv[T.ix['z:' + V[h[0][0]][0].slice(3)]] || [])[0]; if (f && fl[f]) R.push([h, -Infinity, nOf(f, k)]); }
       if (sbs.length) R.push([sbs.concat(ys), -Infinity, 0]);    // サブは1台に1つまで(メインが動いている台)
     }
     for (const ui of stops) { const k = V[ui][0].split(':')[1]; const us = subUse[k]; if (!us) continue;   // メインが材料kで止まって使い切るなら、サブはkを使わない
@@ -246,11 +248,26 @@ function apply(T, cond, allow) {
       R.push([s.map(i => [i, 1]).concat([[y[4], M], [h1, -M], [ui, 2 * M]]), -Infinity, 2 * M]);   // 12個なら、相手が何台でも重なりには置けない
     }
   }
+  let e14 = null;
+  if (T.lv >= 12 && T.lv < 15) {   // gen.js の電力モードの枠(4枠以上で4、Lv.14で5枠以上なら5)を式にも
+    const mine = CAPV.mine.map(n => T.ix[n]).filter(i => i !== undefined).map(i => [i, 1]);
+    V.push(['電有', 0, 1, 1, 0]); const u = V.length - 1; R.push([mine.concat([[u, -99]]), -Infinity, 3]); R.push([mine.concat([[u, -4]]), 0, Infinity]);
+    let w = null; if (T.lv === 14) { V.push(['電有5', 0, 1, 1, 0]); w = V.length - 1; R.push([mine.concat([[w, -99]]), -Infinity, 4]); R.push([mine.concat([[w, -5]]), 0, Infinity]); }
+    const e = [[u, 4]].concat(w !== null ? [[w, 1]] : []);
+    e14 = [[u, -3]].concat(w !== null ? [[w, -1]] : []);   // 占有: 電力の枠を引いてポール1本を足す
+    const rbm = T.rb_vars.filter(i => V[i][0].startsWith('虹:鉱')).map(i => [i, 1]);
+    if (rbm.length) R.push([rbm.concat(mine.map(([i]) => [i, -1]), e), -Infinity, 0]);
+    // 推奨Lv1・2 の鉱石は電力モード(120%)だとアニモより遅い。gen は Lv の高い鉱石から順に電力にする
+    const lo = [['鉱山', '貝殻', 0.096, 0.512], ['鉱:粘土', '粘土', 0.16, 0.256], ['鉱:岩石', '岩石', 0.48, 0.24]].filter(a => T.ix[a[0]] !== undefined), ds = [];
+    for (const [nm, it, c, o] of lo) { V.push(['電遅:' + nm, 0, Infinity, 0, 0]); const d = V.length - 1; ds.push([d, -1]); R.push([[[d, 1], [T.ix[nm], -1]], -Infinity, 0]); if (T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([d, -c]); }
+    R.push([e.concat(ds, ['鉱:銅'].filter(n => T.ix[n] !== undefined).map(n => [T.ix[n], -1])), -Infinity, 0]);
+  }
+  for (const [w, it, c] of [['井戸水', '井戸水', 0.6], ['通常井戸水', '井戸水', 0.4], ['清水', '清水', 0.128]]) { const i = T.ix['電井:井:' + w]; if (i !== undefined && T.bal_row[it] !== undefined) R[T.bal_row[it]][0].push([i, -c]); }
   const rows = R.filter((r, i) => !drop.has(i));
   for (const r of rbRows) rows.push(r);
   for (const r of flRows) rows.push(r);
   for (const r of (cond.extraRows || [])) rows.push(r);
-  if (cond.occMax !== undefined && cond.occMax !== null) rows.push([Object.entries(T.occ).map(([i, c]) => [+i, c]), -Infinity, cond.occMax]);
+  if (cond.occMax !== undefined && cond.occMax !== null) rows.push([Object.entries(T.occ).map(([i, c]) => [+i, c]).concat(e14 || []), -Infinity, cond.occMax]);
   return { V, rows, R };
 }
 function rbGroup(nm) {   // 11/23 虹色の変数名 → 置けるアニモが同じ施設のグループ
