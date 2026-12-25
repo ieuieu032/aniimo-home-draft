@@ -402,3 +402,4 @@ body .controls{position:static}#lvmini{display:none!important}#view,#result,.mor
 .stat .v small{white-space:nowrap}
 @media (max-width:350px){#team .rows.need .nx{white-space:normal!important;text-align:right}}
 @media print{.seg button[aria-pressed="true"]{-webkit-print-color-adjust:exact;print-color-adjust:exact}#tocfab{display:none}}
+@media(max-width:380px){html:not([lang="ja"]) .stat.coin .v{font-size:1.1rem}}
