@@ -170,7 +170,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker("calc/worker.js?v=fc1225x"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225y"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -503,7 +503,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker("calc/worker.js?v=fc1225x")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225y")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -590,7 +590,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker("calc/worker.js?v=fc1225x"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225y"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -645,7 +645,7 @@ let CXSHARE=null; try{ const h=String(location.hash||""); if(h.startsWith("#cx="
 addEventListener("hashchange",()=>{ if(location.hash.startsWith("#cx=")) location.reload(); });
 function cxShareUrl(){ const c=cxCond(), d=cxDefault(state.lv), o={}; for(const k in c){ if(k==="must"){ const m=c.must.filter(Boolean); if(m.length) o.must=m; continue; } if(k==="own"){ const w={}; for(const it in c.own){ const t={}; for(const x in c.own[it]) if(c.own[it][x]) t[x]=true; if(Object.keys(t).length) w[it]=t; } if(Object.keys(w).length) o.own=w; continue; } if(c[k]&&typeof c[k]==="object"){ const t={}; for(const x in c[k]) if(JSON.stringify(c[k][x])!==JSON.stringify((d[k]||{})[x])) t[x]=c[k][x]; if(Object.keys(t).length) o[k]=t; } else if(JSON.stringify(c[k])!==JSON.stringify(d[k])) o[k]=c[k]; }   // 初期値と同じものは入れない(リンクを短く)
   if((CXMETA[state.lv]||{}).ev) o.slots=+c.slots||0;
-  const js=JSON.stringify({v:1,lv:state.lv,c:o}), u=new TextEncoder().encode(js); let bin=""; for(const x of u) bin+=String.fromCharCode(x); const lk=new URL(location.href); lk.searchParams.delete("noga"); lk.hash=""; return lk.href+"#cx="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+  const js=JSON.stringify({v:1,lv:state.lv,c:o}), u=new TextEncoder().encode(js); let bin=""; for(const x of u) bin+=String.fromCharCode(x); const lk=new URL(location.search,window.AROOT||location.href); lk.searchParams.delete("noga"); lk.hash=""; return lk.href+"#cx="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function cxApplyShare(x){ try{ const lv=String(x&&x.lv); if(!x||x.v!==1||!CXMETA[lv]) return false; const m=CXMETA[lv], d=cxDefault(lv), c=x.c||{};
     for(const k of ["slots","swMax"]) if(Number.isFinite(c[k])) d[k]=c[k];
     if(m.ev&&Number.isFinite(c.evA)&&Number.isFinite(c.evB)){ const q=(v,x)=>Math.max(0,Math.min(x,Math.floor(v))), F=(S=>[S("畑"),S("森")])(k=>+(((m.fl||[]).find(a=>a[0]===k)||[])[2])||99); d.evA=q(c.evA,F[0]); d.evB=q(c.evB,F[1]); d.slots=d.evA+d.evB; }
