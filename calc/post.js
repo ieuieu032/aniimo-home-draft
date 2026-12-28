@@ -291,12 +291,14 @@ function make(S) {
   }
   // 11/22 レシピ切り替え有り: 施設ごとに、レシピの台数分(z)を1台ずつ詰めて(先頭から順に)、1台の中の時間の割合を付ける
   function swUnits(lv, o, z, mx, noSp) {   // 11/22 レシピ切り替え有り: 足りない施設だけ、1台で複数のレシピを時間で分ける
+    const reqLv = it => { const w = (WORK[it.r] || [1])[0]; return Number.isInteger(w) ? w : 1; };
+    const lvOk = (f, us) => { const a = CUR && CUR.all && CUR.all[f]; if (!a) return true; return us.map(u => Math.max(...u.map(reqLv))).sort((x, y) => y - x).every((x, i) => x <= (a[i] || 0)); };   // 12/29 高いLvの台から順に割り当てて、全部の台で作れるか
     const types = [...new Set(o.proc.map(g => g.f))]; const out = [];
     for (const f of types) {
       const gs = o.proc.filter(g => g.f === f), fixed = gs.filter(g => g.lvup), free = gs.filter(g => !g.lvup);   // 11/24 電力モードの台はこのあとの power() で選び直すので、ここでは分けない
       const its = free.flatMap(g => g.items).map(it => [it, Math.max(z[it.r] || 0, 1e-3)]);
-      const room = FC(lv, f) - fixed.length, ceilSum = its.reduce((a, [, v]) => a + Math.ceil(v - 0.02), 0);
-      if (!its.length || (ceilSum <= room && free.length <= room && !(mx && free.some(g => g.items.length > mx)))) { const o2 = [];
+      const room = FC(lv, f) - fixed.length, ceilSum = its.reduce((a, [, v]) => a + Math.max(1, Math.ceil(v - 0.02)), 0);   // 12/29 少しだけ使うレシピも1台と数える
+      if (!its.length || (ceilSum <= room && free.length <= room && !(mx && free.some(g => g.items.length > mx)) && lvOk(f, its.flatMap(([it, v]) => Array.from({ length: Math.max(1, Math.ceil(v - 0.02)) }, () => [it]))))) { const o2 = [];
         for (const g of free) { const v = g.items.length === 1 ? (z[g.items[0].r] || 0) : 0;
           if (v > 1.02 && !(noSp && noSp.has(g.items[0].r))) { const n = Math.ceil(v - 0.02), it = g.items[0]; for (let i = 0; i < n; i++) { const c = Object.assign({}, it, { d: Math.max(1, Math.round(it.d / n)) }); if (v / n < 0.98) c.pct = Math.max(1, Math.round(v / n * 100)); o2.push(Object.assign({}, g, { items: [c] })); } continue; }   // 12/25 1台で作りきれないレシピは、空いている台と分けて出す(前は1台だけの表示になっていた)
           for (const it of g.items) { const v = z[it.r] || 0; if (v > 0 && (g.items.length > 1 || v < 0.98)) it.pct = Math.max(1, Math.round(v * 100)); } o2.push(g); }
@@ -311,7 +313,7 @@ function make(S) {
         for (const ord of ords) {
           const bs = []; let cur = null;
           for (const [it, vt] of ord) { let v = vt; while (v > 0.005) { if (!cur || cur.load >= 0.995 || cur.list.length >= mx) { cur = { list: [], load: 0 }; bs.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
-          if (bs.length <= room) { got = bs; break; }
+          if (bs.length <= room) { if (lvOk(f, bs.map(b => b.list.map(x => x[0])))) { got = bs; break; } got = got || bs; }
         }
         if (got) { const units = got.map(b => { const items = b.list.map(([it, p, vt]) => { const n = Object.assign({}, it, { d: Math.max(1, Math.round(it.d * p / vt)) }); if (b.list.length > 1 || b.load < 0.98) n.pct = Math.max(1, Math.round(p * 100)); return n; }); return { f, items }; });
           for (const u of units) u.lv = label(lv, u); out.push(...units, ...fixed); continue; }
@@ -326,6 +328,9 @@ function make(S) {
         if (units.length && units.length + 1 > room) { units.length = 0; frac.length = 0; for (const [it, v] of its) frac.push([it, v, v]); }   // 11/27 0.99台分を1台と数えて台数を超えていた(ミル1台で米0.99＋ライスミルク0.01)→ 全部を順に詰める
         for (const [it, v0, vt] of frac) { let v = v0; while (v > 0.005) { if (!cur || cur.load >= 0.995) { cur = { list: [], load: 0 }; bins.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } }
       }
+      if (!lvOk(f, units.map(u => u.items).concat(bins.map(b => b.list.map(x => x[0]))))) {   // 12/29 要るLvの高いレシピから順に、台に詰め直す
+        units.length = 0; bins.length = 0; let cur = null;
+        for (const [it, vt] of its.slice().sort((a, b) => reqLv(b[0]) - reqLv(a[0]) || b[1] - a[1])) { let v = vt; while (v > 0.005) { if (!cur || cur.load >= 0.995) { cur = { list: [], load: 0 }; bins.push(cur); } const p = Math.min(v, 1 - cur.load); cur.list.push([it, p, vt]); cur.load += p; v -= p; } } }
       for (const b of bins) {
         const items = b.list.map(([it, p, vt]) => { const n = Object.assign({}, it, { d: Math.max(1, Math.round(it.d * p / vt)) }); if (b.list.length > 1 || b.load < 0.98) n.pct = Math.max(1, Math.round(p * 100)); return n; });   // 11/24 ユーザー: 1日のうちの時間の割合(合計が100%未満なら残りは空き)
         if (items.length > 1 && b.load > 0.98) { const sm = items.reduce((a, n) => a + n.pct, 0); items[0].pct += 100 - sm; }
@@ -399,7 +404,7 @@ function make(S) {
   // 全部まとめて
   function page(c, lv, opt) {
     opt = opt || {}; CUR = null;
-    if (opt.fl) { CUR = { ml: {}, fc: {}, lo: {}, poles: opt.poles || null }; for (const [f, ls] of Object.entries(opt.fl)) { const on = ls.filter(l => l > 0); CUR.ml[SH[f] || f] = on.length ? Math.max(...on) : 0; CUR.fc[f] = on.length; if (on.length) CUR.lo[f] = Math.min(...on); } }
+    if (opt.fl) { CUR = { ml: {}, fc: {}, lo: {}, poles: opt.poles || null }; for (const [f, ls] of Object.entries(opt.fl)) { const on = ls.filter(l => l > 0); CUR.ml[SH[f] || f] = on.length ? Math.max(...on) : 0; CUR.fc[f] = on.length; (CUR.all = CUR.all || {})[f] = on.slice().sort((a, b) => b - a); if (on.length) CUR.lo[f] = Math.min(...on); } }
     try { return page0(c, lv, opt); } finally { CUR = null; }
   }
   function page0(c, lv, opt) {

@@ -23,7 +23,7 @@ function toPage(T, r, lv, cond) {
   if (r.lbCut) page.lbCut = r.lbCut;   // 11/27 必ず含める品物のために木材・鉱砂の下限を下げた割合(%)
   // 11/27 ユーザー: 放置作業をどこでするか分かるように、表の井戸・鉱山の行に印(電力モードの台では人は作業できない)
   for (const [v, h] of human) { const [a, b] = v.split(':'); const fac = (a === '井') ? '井戸' : '鉱山';
-    const p = v === '鉱山' ? '貝殻' : a === '井' ? (b.startsWith('高速') ? '高速レシピ・' + b.slice(2) : b) : ({ '銅': '銅鉱石', '石英': '石英鉱石', '銀': '銀鉱石' }[b] || b);
+    const p = v === '鉱山' ? '貝殻' : a === '井' ? (b.startsWith('高速') ? '高速レシピ・' + b.slice(2) : b.replace(/^通常/, '')) : ({ '銅': '銅鉱石', '石英': '石英鉱石', '銀': '銀鉱石' }[b] || b);
     const occ = (page.areas || []).find(x => x[0] === 'アニモを占有する施設'); if (!occ) continue;
     const base = x => String(x).replace(/^高速レシピ・/, '');   // 11/27 同じ水でも表示が「高速レシピ・」付きのことがある(Lv.5 の井戸水など)
     let rows = occ[1].filter(r => r.fac === fac && r.p === p); if (!rows.length) rows = occ[1].filter(r => r.fac === fac && base(r.p) === base(p));
@@ -122,8 +122,9 @@ onmessage = async (e) => {
     if (envBad) { postMessage({ id, type: 'none', why: [], env: true }); return; }
     let o = toPage(T, full, lv, cond);
     // 11/27 1台のレシピ数の上限: 「使うレシピの数 ≦ 台数×上限」だけでは、1台まるごと使うレシピがあると1台に収まらないことがある → その施設の上限を1つずつ下げて解き直す
-    for (let it = 0; cond.sw && cond.swMax && it < 4; it++) {
-      const bad = new Set(o.proc.filter(g => !g.lvup && g.items.length > cond.swMax).map(g => g.f)); if (!bad.size) break;
+    const lvBad = () => [...new Set(o.proc.map(g => g.f))].filter(f => { const a = ((cond.fl || {})[f] || []).slice().sort((x, y) => y - x); if (!a.length) return false; return o.proc.filter(g => g.f === f && !g.lvup).map(g => Math.max(...g.items.map(i => +(S.WORK[i.r] || [1])[0] || 1))).sort((x, y) => y - x).some((x, k) => x > (a[k] || 0)); });   // 12/29 低いLvの台に作れないレシピが入る施設
+    for (let it = 0; cond.sw && cond.swMax && it < 8; it++) {
+      const bad = new Set(o.proc.filter(g => !g.lvup && g.items.length > cond.swMax).map(g => g.f).concat(lvBad())); if (!bad.size) break;
       let ch = false; for (const gr of cond.swGroups) { const f = Object.keys(S.FACS).find(k => S.FACS[k].includes(gr[0][0])); if (bad.has(f) && gr[1] > gr[2]) { gr[1] -= 1; ch = true; } }
       if (!ch) break; const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
