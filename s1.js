@@ -170,7 +170,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225z"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -503,7 +503,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225z")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -558,7 +558,7 @@ function cxpUI(c,m){
     else { const when=r.exact?r.exact.when:null; let k=0; const tl=r.steps.map(st=>{ const t=when?when[k+st.n-1]:null; k+=st.n; return t; });
       // 12/2 ユーザー: 今のコインで買えるものはまとめて1つに(この中の順番は関係ないので、施設ごとに合わせる)
       let nNow=0; while(nNow<r.steps.length&&tl[nNow]!==null&&!(tl[nNow]>0.5)) nNow++;
-      const row=(i,body,cost,whenH,pre)=>{ const on=cur===CN(r.states[i]); return `<li${on?' class="on"':""}>${body}<div class="cxpb">${pre||""}<span>${cost.toLocaleString()}コイン</span>${whenH?`<span>・</span>${whenH}`:""}</div><button type="button" class="cxbtn2 cxpshow" data-cxpshow="${i}">${on?"この時点の配置(表示中)":"この時点の配置を見る"}</button></li>`; };
+      const row=(i,body,cost,whenH,pre)=>{ const on=cur===CN(r.states[i]); return `<li${on?' class="on"':""}>${body}<div class="cxpb">${pre||""}<span>${cost.toLocaleString("en-US")}コイン</span>${whenH?`<span>・</span>${whenH}`:""}</div><button type="button" class="cxbtn2 cxpshow" data-cxpshow="${i}">${on?"この時点の配置(表示中)":"この時点の配置を見る"}</button></li>`; };
       let li=""; const CL=cxpLabels(r);
       if(nNow>1){ const by=new Map(); let cost=0;
         r.steps.slice(0,nNow).forEach((st,i)=>{ cost+=st.cost; const o=by.get(st.f)||{parts:{},rg:{},must:1}; st.parts.forEach((pt,j)=>{ o.parts[pt.L]=(o.parts[pt.L]||0)+pt.n; const g=CL.rng[i][j], q=o.rg[pt.L]; o.rg[pt.L]=q?[Math.min(q[0],g[0]),Math.max(q[1],g[1])]:g; }); o.must=o.must&&st.must?Math.max(o.must,st.must):0; by.set(st.f,o); });
@@ -567,7 +567,7 @@ function cxpUI(c,m){
       r.steps.forEach((st,i)=>{ if(nNow>1&&i<nNow) return; li+=row(i,`<div class="cxpa">${cxpAct(st.f,CL.row(i))}${st.must?` <span class="tag cxpmust">${st.must===2?"Lvアップに必要":"納品用"}</span>`:""}</div>`,st.cost,tl[i]===null?"":cxpWhen(tl[i],st.n>1)); });
       h+=`<ol class="cxpl">${li}</ol>`;
       h+=`<p class="foot">買うたびに一番よい配置が変わります。「この時点の配置を見る」を押すと、「その他の条件」の施設のLvをその時点に変えて配置を計算します。「〜後」は今の所持コインからの目安です。</p><p class="foot cxwarn">押すと、今出ている配置の結果は消えます(この順番の一覧は残ります)。今の結果を残したいときは、先に「この結果を保存して、あとで見比べる」で保存してください。</p>`; }
-    if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>{ const inS=r.steps.some(st=>st.f===x.f&&st.parts.some(pt=>pt.L===x.L)); return `<li>${cxpAct(x.f,[{L:x.L,n:1,lab:inS?`残りの${x.n}台`:""}])}${!inS&&x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString()}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString()}コイン</span></li>`; }).join("")}</ul></details>`; } }
+    if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>{ const inS=r.steps.some(st=>st.f===x.f&&st.parts.some(pt=>pt.L===x.L)); return `<li>${cxpAct(x.f,[{L:x.L,n:1,lab:inS?`残りの${x.n}台`:""}])}${!inS&&x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString("en-US")}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString("en-US")}コイン</span></li>`; }).join("")}</ul></details>`; } }
   return h+`</fieldset>`; }
 document.getElementById("view").addEventListener("click",e=>{
   if(e.target.id==="cxp-go"){ if(!CXP.busy&&!CX.busy) cxpRun(); return; }
@@ -590,7 +590,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1225z"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -628,7 +628,7 @@ function cxSum(lv,c){ const m=CXMETA[lv]||{}, p=[], S=t=>`<span>${t}</span>`; p.
 function cxSaveUI(){ const a=cxSaved(), cur=CX.res&&CX.res.key===cxKey()&&!CX.busy; let h="";
   if(cur){ const same=a.find(x=>x.key===CX.res.key), done=!!same&&(CX.res.saved||(same.v||"")===CXVER); h+=`<div class="cxsave">${done?`<span class="foot">この結果は保存済みです。</span>`:(!same&&a.length>=CXSAVEN)?`<span class="foot">保存は${CXSAVEN}件までです。下の一覧から消すと保存できます。</span>`:`<button type="button" class="cxbtn2" id="cx-save">${same?"保存した結果を、この結果で上書きする":"この結果を保存して、あとで見比べる"}</button>`}</div>`; }
   if(a.length){ const best={}; for(const x of a) best[x.lv]=Math.max(best[x.lv]||0,x.o.coin||0);
-    h+=`<details class="cxsaved"${CX.openSaved===false?"":" open"}><summary>保存した結果(${a.length}/${CXSAVEN})</summary><div class="tbl"><table><tr><th>Lv</th><th>コイン/日</th><th>占有アニモ</th><th>条件</th></tr>${a.map((x,i)=>`<tr${CX.res&&CX.res.key===x.key&&state.lv===x.lv?' class="cxnow"':""}><td>Lv.${esc(x.lv)}</td><td class="num"><b>約${Math.round(x.o.coin*1440/10000).toLocaleString()}万</b>${x.o.coin<best[x.lv]?`<br><span class="foot"><span>最大より</span> ${((x.o.coin/best[x.lv]-1)*100).toFixed(1)}%</span>`:""}</td><td class="num">${x.o.animo}体</td><td class="cxcond">${cxSum(x.lv,x.cond)}<br><span class="foot">${(d=>`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date(x.t))}</span><div class="cxsvb"><button type="button" class="cxbtn2" data-cxshow="${i}">表示</button><button type="button" class="cxbtn2 cxdel" data-cxdel="${i}">削除</button></div></td></tr>`).join("")}</table></div><p class="foot" style="margin:6px 14px 10px">保存はこの端末のブラウザだけに残ります。「表示」を押すと、その条件と結果に切り替わります。</p></details>`; }
+    h+=`<details class="cxsaved"${CX.openSaved===false?"":" open"}><summary>保存した結果(${a.length}/${CXSAVEN})</summary><div class="tbl"><table><tr><th>Lv</th><th>コイン/日</th><th>占有アニモ</th><th>条件</th></tr>${a.map((x,i)=>`<tr${CX.res&&CX.res.key===x.key&&state.lv===x.lv?' class="cxnow"':""}><td>Lv.${esc(x.lv)}</td><td class="num"><b>約${Math.round(x.o.coin*1440/10000).toLocaleString("en-US")}万</b>${x.o.coin<best[x.lv]?`<br><span class="foot"><span>最大より</span> ${((x.o.coin/best[x.lv]-1)*100).toFixed(1)}%</span>`:""}</td><td class="num">${x.o.animo}体</td><td class="cxcond">${cxSum(x.lv,x.cond)}<br><span class="foot">${(d=>`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date(x.t))}</span><div class="cxsvb"><button type="button" class="cxbtn2" data-cxshow="${i}">表示</button><button type="button" class="cxbtn2 cxdel" data-cxdel="${i}">削除</button></div></td></tr>`).join("")}</table></div><p class="foot" style="margin:6px 14px 10px">保存はこの端末のブラウザだけに残ります。「表示」を押すと、その条件と結果に切り替わります。</p></details>`; }
   return h; }
 document.getElementById("view").addEventListener("click",e=>{
   if(e.target.id==="cx-save"&&CX.res){ const a=cxSaved(), ix=a.findIndex(x=>x.key===CX.res.key); if(ix<0&&a.length>=CXSAVEN) return; const nw={t:Date.now(),lv:state.lv,cond:JSON.parse(JSON.stringify(cxCond())),key:CX.res.key,o:CX.res.o,v:CXVER,tl:!!CX.res.tl}; if(ix>=0) a[ix]=nw; else a.push(nw); if(!cxSaveSet(a)) CX.msg="保存できませんでした(ブラウザの保存領域がいっぱいか、使えない設定です)。"; CX.openSaved=true; render(); return; }

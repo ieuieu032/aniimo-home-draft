@@ -159,7 +159,7 @@ function solveCore1(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1
   let cand=groups.filter(g=>capOf(g)>0 && (T.some(t=>g.ab[t.ab])||FIELD.some(f=>g.ab[f])||g.carry));
   
   const fcr=(g,k)=>(g.ab[k]||0)<2?0:(FS().nw||!FWF.includes(k))?1:(g.hv||FWF.filter(q=>(g.ab[q]||0)>=2).length>=2)?0.5:1;   // 12/25 畑・森で何体分に数えるか
-  const useG=cand.filter(g=>!cand.some(h=>h!==g && haulf(h)>=haulf(g)-1e-9 && FIELD.every(k=>fcr(h,k)>=fcr(g,k)) && (!h.special||g.special) && h.carry===g.carry && h.hv===g.hv && farm(h)===farm(g) && capOf(h)>=6 &&
+  const useG=optData.all?cand:cand.filter(g=>!cand.some(h=>h!==g && haulf(h)>=haulf(g)-1e-9 && FIELD.every(k=>fcr(h,k)>=fcr(g,k)) && (!h.special||g.special) && h.carry===g.carry && h.hv===g.hv && farm(h)===farm(g) && capOf(h)>=6 &&
       REL.every(k=>(h.ab[k]||0)>=(g.ab[k]||0)) && (REL.some(k=>(h.ab[k]||0)>(g.ab[k]||0)) || h.id<g.id)));
   const obj=[], st=[], bounds=[], gen=[];
   const C={}; const add=(c,term)=>{(C[c]=C[c]||[]).push(term);};
@@ -190,10 +190,12 @@ function solveCore1(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1
   const lp=`Minimize\n obj: ${obj.join(' + ')}\nSubject To\n${R.join('\n')}\nBounds\n${bounds.join('\n')}\nGeneral\n ${gen.join(' ')}\nEnd\n`;
   let r; try{ r=highs.solve(lp,{time_limit:10}); }catch(e){ if(e&&e.NEED!==undefined) throw e; return {ok:false,why:'計算できませんでした'}; }
   if(!/Optimal|Time limit/i.test(r.Status) || !r.Columns){
-    const over=[];
-    for(const f of facs){ let need=0; for(const t of T){ if(t.fac!==f) continue; const Lmax=Math.max(0,...useG.map(g=>g.ab[t.ab]||0)); if(!Lmax||!canDo(t.rec,Lmax)){need=Infinity;break;} need+=t.work*effSec(1,t.rec,Math.min(Lmax,4),match)/86400; } if(need>fcx(f)) over.push(f); }
-    if(over.length) return {ok:false,why:`${over.join('・')}の台数では加工が間に合いません${match?'':'(性格が合わないと遅くなるため)'}`};
-    return {ok:false,why:'この条件では組めません',haulFail:true};
+    const over=[],none=[];
+    for(const f of facs){ let need=0; for(const t of T){ if(t.fac!==f) continue; const Lmax=Math.max(0,...useG.map(g=>g.ab[t.ab]||0)); if(!Lmax||!canDo(t.rec,Lmax)){need=0;if(!none.includes(f))none.push(f);break;} need+=t.work*effSec(1,t.rec,Math.min(Lmax,4),match)/86400; } if(need>fcx(f)) over.push(f); }
+    if(none.length) return {ok:false,why:[none,'で加工できるアニモがいません']};
+    if(over.length) return {ok:false,why:[over,'の台数では加工が間に合いません']};
+    const few=facs.filter(f=>{ let need=0; const ab=new Set(); for(const t of T){ if(t.fac!==f) continue; ab.add(t); const Lmax=Math.max(0,...useG.map(g=>g.ab[t.ab]||0)); need+=t.work*effSec(1,t.rec,Math.min(Lmax,4),match)/86400; } let have=0; for(const g of useG) if([...ab].some(t=>canDo(t.rec,g.ab[t.ab]||0))) have+=Math.min(caps[g.key]??6,6)*base(g); return need>have+1e-6; });
+    return {ok:false,why:few.length?[few,'を担当するアニモが足りません']:'この条件では組めません',haulFail:true};
   }
   const v=k=>(r.Columns[k]?r.Columns[k].Primal:0);
   for(const f in FQ){ const g=Math.round((FQ[f][0]-v('s_'+f))*10)/10; if(g<FQ[f][1]-0.05) fshort.push([f,g]); }
@@ -207,7 +209,8 @@ function solveCore1(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1
 }
 // 運搬の戦力が足りずに組めないときは、運搬の条件を外して組み、足りない分を知らせる
 function solveTeam(fc,optData,groups,caps,highs,pref,match=true,spmax=null){
-  const r=solveCore(fc,optData,groups,caps,highs,pref,match,spmax);
+  let r=solveCore(fc,optData,groups,caps,highs,pref,match,spmax);
+  if(!optData.all&&(r.ok?(r.farmShort||[]).length:r.haulFail)){ const od=Object.assign({},optData,{all:1}), ra=solveCore(fc,od,groups,caps,highs,pref,match,spmax), sm=x=>(x.farmShort||[]).reduce((a,q)=>a+q[1],0)-(x.farmShort||[]).length*100; if(ra.ok&&(!r.ok||sm(ra)>sm(r)+1e-6)) r=ra; if(!r.ok) optData=od; }
   if(r.ok||!r.haulFail) return r;
   if(!optData.soft&&FIELD.every(f=>groups.some(g=>(g.ab[f]||0)>=2&&Math.min(caps[g.key]??6,6)>0))){ const r1=solveTeam1(fc,optData,groups,caps,highs,pref,match,spmax,r); return r1.ok?r1:solveTeam(fc,Object.assign({},optData,{soft:1}),groups,caps,highs,pref,match,spmax); }
   return solveTeam1(fc,optData,groups,caps,highs,pref,match,spmax,r);
@@ -432,7 +435,7 @@ function render(){
   h+=`<h4 class="tsub">固定されない枠 <small>加工と畑・森の作業をするアニモ</small>${typeof IBH==="function"?IBH(`<span class="ibp">施設に固定しないアニモです。空いている時間に、加工と畑・森の作業をします。</span>`):""}</h4>`;
   if(highsErr) h+=`<p class="status err">計算の準備に失敗しました。ページを読み込み直してください。</p>`;
   else if(!HIGHS||(!lastResult&&!prevResult)) h+=`<p class="status">計算中…</p>`;
-  else if(lastResult&&!lastResult.ok) h+=`<p class="status err">${esc(lastResult.why||'この条件では組めません')}。${state.sp&&state.spmax!=null?'虹色フォームの上限を増やすと組める場合があります。':''}${state.sp?(state.rbm==='own'?'除外を解除するか、持っている虹色フォームを増やしてください。':'除外を解除してください。'):/台数/.test(lastResult.why||'')?(state.nomatch?'その施設だけでも性格を合わせるか、「虹色フォームも使う」にチェックしてください。':'「虹色フォームも使う」にチェックしてください。'):'除外を解除するか、「虹色フォームも使う」にチェックしてください。'}</p>`;
+  else if(lastResult&&!lastResult.ok) h+=`<p class="status err">${Array.isArray(lastResult.why)?`<b>${lastResult.why[0].map(f=>`<span>${esc(f)}</span>`).join('・')}</b><span>${esc(lastResult.why[1])}。</span>`:`<span>${esc(lastResult.why||'この条件では組めません')}。</span>`}<span>${state.sp&&state.spmax!=null?'虹色フォームの上限を増やすと組める場合があります。':''}${state.sp?(state.rbm==='own'?'除外を解除するか、持っている虹色フォームを増やしてください。':'除外を解除してください。'):/台数/.test(String(lastResult.why||''))?(state.nomatch?'その施設だけでも性格を合わせるか、「虹色フォームも使う」にチェックしてください。':'「虹色フォームも使う」にチェックしてください。'):'除外を解除するか、「虹色フォームも使う」にチェックしてください。'}</span></p>`;
   else{
     const R=lastResult||prevResult, stale=!lastResult;
     if(stale) h+=`<p class="sumline" style="color:var(--muted)">計算し直しています…</p><div class="stale">`;
