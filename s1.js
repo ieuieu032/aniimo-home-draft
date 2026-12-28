@@ -141,7 +141,7 @@ function envSVG(sp,r){
   const ext=(a,b,c,d)=>{x0=Math.min(x0,a);y0=Math.min(y0,b);x1=Math.max(x1,c);y1=Math.max(y1,d);};
   for(const d of r.devs) ext(d.r[0],d.r[1],d.r[2],d.r[3]); for(const it of r.items) ext(it.x,it.y,it.x+it.s-1,it.y+it.s-1);
   x0-=1;y0-=1;x1+=1;y1+=1; const W=x1-x0+1,H=y1-y0+1;
-  let g=`<svg class="envsvg" viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="置き方の例" style="aspect-ratio:${W}/${H}">`;
+  let g=`<svg class="envsvg" viewBox="${x0} ${y0} ${W} ${H}" role="img" aria-label="${window.i18nT?i18nT("置き方の例"):"置き方の例"}" style="aspect-ratio:${W}/${H}">`;
   g+=`<rect x="${x0}" y="${y0}" width="${W}" height="${H}" class="envbg"/>`;
   let gl=""; for(let x=x0;x<=x1+1;x++) gl+=`M${x} ${y0}V${y1+1}`; for(let y=y0;y<=y1+1;y++) gl+=`M${x0} ${y}H${x1+1}`;
   g+=`<path d="${gl}" class="envgrid"/>`;

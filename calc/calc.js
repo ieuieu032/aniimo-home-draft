@@ -152,6 +152,11 @@ function apply(T, cond, allow) {
   }
   // 11/25 ユーザー: メイン＋サブ。切り替えなしの配置(メイン = セットしっぱなし。止め忘れの心配なしの決まりはそのまま)に、
   //   メインの台の空き時間で、売る分の材料だけを使って時々作るサブ(1台に1つまで)を足す。サブを回し忘れても、切り替えなしの配置に戻るだけ
+  if (!cond.sw && cond.foodSafe) for (const [k, ri] of Object.entries(T.bal_row)) {   // 食料に回す品物を使うレシピも「共=1」(空きなしか、ほかの材料で止まっている)
+    const fi = T.ix['食:' + k]; if (fi === undefined) continue; let bi;
+    for (const [i, c] of T.rows[ri][0]) { if (c >= 0 || !V[i][0].startsWith('作:')) continue; const o = V[i][0].slice(2), sh = T.ix['共:' + o], ac = T.ix['有:' + o]; if (sh === undefined || ac === undefined) continue;
+      if (bi === undefined) { V.push(['食有:' + k, 0, 1, 1, 0]); bi = V.length - 1; R.push([[[fi, 1], [bi, -1]], -Infinity, 0]); }
+      R.push([[[ac, 1], [bi, 1], [sh, -1]], -Infinity, 1]); } }
   if (!cond.sw && cond.msGroups) {
     if (!T._c0) { T._c0 = {}; T._cr = {};   // レシピ1台がずっと動いたときの量(作/分)
       for (const [co] of T.rows) { const nz = co.filter(([i]) => V[i][0].startsWith('z:')), nk = co.filter(([i]) => V[i][0].startsWith('作:'));

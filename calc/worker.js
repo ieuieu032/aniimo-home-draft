@@ -73,6 +73,17 @@ async function rates(e) {
     }
   } catch (err) { postMessage({ type: 'rate', id, err: String(err && err.message || err) }); }
 }
+// 12/29 食料に回す品物のうち、余力のあるレシピに先に使われてしまう量(1日の個数)
+const FALI = { 'スノーパインの葉': '椒', 'ちびショウガ': '大根' }, FN = x => FALI[x] || x;
+function foodLost(o) {
+  const f = FN(o.foodN || ''), need = +String(o.foodC || 0).replace(/,/g, ''); if (!f || !need) return 0;
+  const REC = {}; for (const r of S.R) REC[r[0]] = r[2]; const bal = {}, add = (k, v) => { k = FN(k); bal[k] = (bal[k] || 0) + v; };
+  const M = []; for (const g of o.proc) if (!g.lvup) for (const i of g.items) if (REC[i.r]) { add(i.r, i.d); for (const k in REC[i.r]) if (REC[k]) add(k, -REC[i.r][k] * i.d); M.push([g, i]); }
+  if (REC[f]) add(f, -need); for (const k in o.rawd || {}) if (!REC[k]) bal[FN(k)] = o.rawd[k];
+  let ex = 0; for (const [g, i] of M) { if (i.sub) continue; const v = Object.keys(REC[i.r]).find(k => FN(k) === f); if (!v) continue;
+    const w = S.WORK[i.r], rc = (S.RECLV[g.f] || {})[String(w[0])] || 3, sec = w[1] / (g.pw ? { 1: 1.2, 2: 1.5, 3: 1.8 }[rc] : { 3: 1, 2: 3, 1: 4 }[rc] * 1.2 * 0.9);
+    let more = Math.max(0, 86400 / g.items.filter(x => !x.sub).length / sec - i.d); for (const k in REC[i.r]) if (FN(k) !== f) more = Math.min(more, Math.max(0, bal[FN(k)] || 0) / REC[i.r][k]); ex += more * REC[i.r][v]; }
+  return Math.max(0, Math.min(need, ex - Math.max(0, bal[f] || 0))) / need; }
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
@@ -84,7 +95,7 @@ onmessage = async (e) => {
       postMessage({ type: 'envlay', id: e.data.id, r }); }
     catch (err) { postMessage({ type: 'envlay', id: e.data.id, r: null, err: String(err && err.message || err) }); }
     return; }
-  const { id, lv, cond } = e.data;
+  const { id, lv, cond } = e.data; const FB = e.data.fb, COND0 = FB || cond.sw ? null : JSON.stringify(cond), postMessage = m => self.postMessage(FB && (m.type === 'none' || m.type === 'error') ? FB : m);
   try {
     await ready(); const T = await tpl(lv); const t0 = Date.now();
     const PH = k => postMessage({ id, type: 'phase', k });   // 12/1 ユーザー: 今何の計算をしているか
@@ -130,6 +141,8 @@ onmessage = async (e) => {
       const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
     if (cond.ms && cond.msOwn) for (const g of o.proc) g.items = g.items.filter(i => !(i.sub && !i.own));   // 念のため(外しきれなかったサブは出さない)
-    postMessage({ id, type: 'final', o, solves: full.solves, ms: Date.now() - t0, tl: anyTL });   // 12/1 tl: 時間の上限で打ち切った
+    const FIN = { id, type: 'final', o, solves: full.solves, ms: Date.now() - t0 + (FB ? FB.ms : 0), tl: anyTL };
+    if (COND0 && foodLost(o) > 0.22) return onmessage({ data: { id, lv, cond: Object.assign(JSON.parse(COND0), { foodSafe: true }), fb: FIN } });   // 解き直しても組めないときは、いまの答えを出す
+    postMessage(FB && foodLost(o) > 0.22 && FB.o.coin > o.coin ? FB : FIN);   // 12/1 tl: 時間の上限で打ち切った
   } catch (err) { postMessage({ id, type: 'error', err: String(err && err.message || err) }); }
 };
