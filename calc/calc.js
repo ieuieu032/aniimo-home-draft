@@ -179,6 +179,8 @@ function apply(T, cond, allow) {
         V.push(['サ有:' + r, 0, 1, 1, 0]); const bi = V.length - 1; R.push([[[si, 1], [bi, -cnt * c0 * 2]], -Infinity, 0]); sbs.push([bi, 1]);
         R.push([[[zi, 1], [bi, cnt]], -Infinity, cnt]); }   // メインにしたレシピはサブにしない(同じレシピならメインを多めに回すだけになるので)
       if (time.length) R.push([time.concat(zs), -Infinity, 0]);   // メインの台の時間(メイン+サブ) ≦ 台数
+      if (fl && T.vlv) { const rq = i => (T.vlv[T.ix['z:' + V[i][0].replace(/^[^:]*:/, '')]] || [0, 0]), f0 = rs.map(r => (T.vlv[T.ix['z:' + r]] || [])[0]).find(x => x);   // 12/29 施設のLvがばらばらのとき
+        if (f0 && fl[f0]) for (const k of new Set(time.map(([i]) => rq(i)[1]))) if (k > 1 && nOf(f0, k) < nOf(f0)) { const h = time.filter(([i]) => rq(i)[1] >= k); if (h.length) R.push([h, -Infinity, nOf(f0, k)]); } }
       if (dom.some(([i, c]) => c > 0)) R.push([dom, -Infinity, 0]);   // サブは時々: サブの時間はメインの時間まで
       if (fl && T.vlv) for (const k of new Set(sbs.map(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1]))) { const h = sbs.filter(([b]) => (T.vlv[T.ix['z:' + V[b][0].slice(3)]] || [0, 0])[1] >= k); const f = h.length && (T.vlv[T.ix['z:' + V[h[0][0]][0].slice(3)]] || [])[0]; if (f && fl[f]) R.push([h, -Infinity, nOf(f, k)]); }
       if (sbs.length) R.push([sbs.concat(ys), -Infinity, 0]);    // サブは1台に1つまで(メインが動いている台)

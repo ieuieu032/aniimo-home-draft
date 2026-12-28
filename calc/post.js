@@ -289,10 +289,12 @@ function make(S) {
       else if (has) { if (r.tag2 && r.tag2[0] === 'rb') delete r.tag2; else if (r.tag && r.tag[0] === 'rb') { if (r.tag2) { r.tag = r.tag2; delete r.tag2; } else delete r.tag; } }
     }
   }
+  // 12/29 施設のLvがばらばらのとき: 高いLvの台から順に割り当てて、全部の台で作れるか(us = 台ごとのレシピ)
+  const reqLv = it => { const w = (WORK[it.r] || [1])[0]; return Number.isInteger(w) ? w : 1; };
+  const lvOk = (f, us) => { const a = CUR && CUR.all && CUR.all[f]; if (!a) return true; return us.map(u => Math.max(1, ...u.map(reqLv))).sort((x, y) => y - x).every((x, i) => x <= (a[i] || 0)); };
+  const usOf = (o, f) => o.proc.filter(g => g.f === f && !g.lvup).map(g => g.items);
   // 11/22 レシピ切り替え有り: 施設ごとに、レシピの台数分(z)を1台ずつ詰めて(先頭から順に)、1台の中の時間の割合を付ける
   function swUnits(lv, o, z, mx, noSp) {   // 11/22 レシピ切り替え有り: 足りない施設だけ、1台で複数のレシピを時間で分ける
-    const reqLv = it => { const w = (WORK[it.r] || [1])[0]; return Number.isInteger(w) ? w : 1; };
-    const lvOk = (f, us) => { const a = CUR && CUR.all && CUR.all[f]; if (!a) return true; return us.map(u => Math.max(...u.map(reqLv))).sort((x, y) => y - x).every((x, i) => x <= (a[i] || 0)); };   // 12/29 高いLvの台から順に割り当てて、全部の台で作れるか
     const types = [...new Set(o.proc.map(g => g.f))]; const out = [];
     for (const f of types) {
       const gs = o.proc.filter(g => g.f === f), fixed = gs.filter(g => g.lvup), free = gs.filter(g => !g.lvup);   // 11/24 電力モードの台はこのあとの power() で選び直すので、ここでは分けない
@@ -377,12 +379,12 @@ function make(S) {
     const keep = new Set(((opt || {}).must || []).concat(o.foodN ? [o.foodN] : [])); const fm = (o.food || '').match(/食料は(.+?)1日約/); if (fm) keep.add(fm[1]);
     const own = r => { const ks = Object.keys(S.INS[r] || {}); return ks.length > 0 && ks.every(k => users[k].size === 1 && !keep.has(k)); };
     // 12/25 Lv.10・11: 1台に「メイン」が2つ並んでいた → 空いている台に分ける
-    for (const g of o.proc.slice()) while (!g.lvup && g.items.length > 1 && o.proc.filter(x => x.f === g.f && !x.lvup).length < FC(lv, g.f)) {
+    for (const g of o.proc.slice()) while (!g.lvup && g.items.length > 1 && o.proc.filter(x => x.f === g.f && !x.lvup).length < FC(lv, g.f) && lvOk(g.f, usOf(o, g.f).flatMap(u => u === g.items ? [u.slice(0, -1), u.slice(-1)] : [u]))) {
       const it = g.items.pop(), n = Object.assign({}, g, { items: [it] }); if (g.lv !== undefined) { n.lv = label(lv, n); g.lv = label(lv, g); } o.proc.splice(o.proc.indexOf(g) + 1, 0, n); }
     let pwAdd2 = 0;
     for (const [f, ss] of Object.entries(byF)) {
       let free = FC(lv, f) - o.proc.filter(g => g.f === f && !g.lvup).length;
-      for (const x of ss.slice()) { if (free <= 0) break; const [r, d] = x; if (!own(r) || d < 0.5) continue;
+      for (const x of ss.slice()) { if (free <= 0) break; const [r, d] = x; if (!own(r) || d < 0.5 || !lvOk(f, usOf(o, f).concat([[{ r }]]))) continue;
         const g = { f, items: [{ r, d: Math.round(d), main: 1 }] }; g.lv = label(lv, g);
         const cw = (f in SH) ? 15 * ML(lv)[SH[f]] : 0;
         if (cw && (o._pwLeft || 0) >= cw - 1e-6) { o._pwLeft -= cw; pwAdd2 += cw; g.pw = true; }
@@ -393,7 +395,7 @@ function make(S) {
       const ms_ = o.proc.filter(g => g.f === f && !g.lvup);
       for (const g of ms_) { g._idle = cap(g.pw) - g.items.reduce((a, it) => a + tOf(it.r, it.d, g.pw), 0); for (const it of g.items) it.main = 1; }
       for (const [r, d0] of ss) { let d = d0;
-        while (d >= 0.5) { const g = ms_.filter(g => !g._sub && g._idle > 0.005).sort((a, b) => b._idle - a._idle)[0]; if (!g) break;
+        while (d >= 0.5) { const g = ms_.filter(g => !g._sub && g._idle > 0.005 && lvOk(f, ms_.map(x => x === g ? x.items.concat([{ r }]) : x.items))).sort((a, b) => b._idle - a._idle)[0]; if (!g) break;
           const per = tOf(r, 1, g.pw), n = Math.min(d, per > 0 ? g._idle / per : d); const take = (n < d && d - n < 0.5) ? d : n;
           g._sub = 1; g.items.push({ r, d: Math.max(1, Math.round(take)), sub: 1, pct: Math.max(1, Math.round(tOf(r, take, g.pw) * 100)) }); if (g.lv !== undefined && lv >= 12) g.lv = label(lv, g); d -= take; }
         if (d >= 0.5) { const g = { f, items: [{ r, d: Math.round(d), sub: 1, pct: Math.max(1, Math.round(tOf(r, d) * 100)) }], _sub: 1 }; g.lv = label(lv, g); ms_.push(g); const at = o.proc.map(x => x.f).lastIndexOf(f); o.proc.splice(at + 1, 0, g); } }   // 入る台がなければ、サブだけの台(念のため)

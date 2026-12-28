@@ -133,7 +133,9 @@ onmessage = async (e) => {
     const subOver = () => { const extra = [];
       for (const f of new Set(o.proc.map(g => g.f))) { const us = o.proc.filter(g => g.f === f && !g.lvup);
         const cnt = cond.fl && cond.fl[f] ? cond.fl[f].filter(l => l > 0).length : ((S.FACCOUNT[String(lv)] || {})[f] || 1);
-        if (us.length > cnt) for (const g of us) if (g.items.every(i => i.sub)) for (const i of g.items) extra.push('サブ:' + i.r); } return extra; };
+        if (us.length > cnt) for (const g of us) if (g.items.every(i => i.sub)) for (const i of g.items) extra.push('サブ:' + i.r); }
+      for (const f of lvBad()) { const lo = Math.min(...cond.fl[f].filter(l => l > 0)), rq = r => +(S.WORK[r] || [1])[0] || 1, us = o.proc.filter(g => g.f === f && !g.lvup).flatMap(g => g.items).filter(i => (i.sub || i.own) && rq(i.r) > lo).sort((x, y) => rq(y.r) - rq(x.r)); if (us[0]) extra.push('サブ:' + us[0].r); }   // 12/29
+      return [...new Set(extra)]; };
     for (let it = 0; cond.ms && !cond.sw && it < 14; it++) {
       let bad = subOver();
       if (!bad.length && cond.msOwn) for (const g of o.proc) if (!g.lvup) for (const i of g.items) if (i.sub && !i.own) bad.push('サブ:' + i.r);
