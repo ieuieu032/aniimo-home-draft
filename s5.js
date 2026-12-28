@@ -204,7 +204,7 @@ function solveCore1(fc,optData,groups,caps,highs,pref,match=true,spmax=null,FM=1
     const w=0, cap=n*base(g); const use={};
     const perFac={};
     T.forEach((t,j)=>{const x=v(`x${g.id}_${j}`); if(x>1e-6){perFac[t.fac]=(perFac[t.fac]||0)+x; (use[t.ab]=use[t.ab]||{x:0,f:[]}).x+=x; if(!use[t.ab].f.includes(t.fac)) use[t.ab].f.push(t.fac);}});
-    team.push({g,n,perFac,water:Math.round(w/n*100),use:Object.entries(use).filter(([a,u])=>u.x/n>=0.03).sort((a,b)=>b[1].x-a[1].x).map(([a,u])=>[a,Math.round(u.x/n*100),u.f])});}
+    team.push({g,n,perFac,abs:Object.keys(use),water:Math.round(w/n*100),use:Object.entries(use).filter(([a,u])=>u.x/n>=0.001).sort((a,b)=>b[1].x-a[1].x).map(([a,u])=>[a,Math.max(1,Math.round(u.x/n*100)),u.f])});}
   return {ok:true,team,total:team.reduce((s,t)=>s+t.n,0),status:r.Status,ncMissing:NCFIELD.filter(f=>!C['nc_'+f]),farmShort:fshort};
 }
 // 運搬の戦力が足りずに組めないときは、運搬の条件を外して組み、足りない分を知らせる
@@ -452,14 +452,14 @@ function render(){
     const FLD_=["草","土","水","闇"];
     const fs_=x=>FLD_.reduce((s,k)=>s+((x.ab[k]||0)>=2?x.ab[k]:0),0), fset_=x=>FLD_.filter(k=>(x.ab[k]||0)>=2).join(), hlv_=x=>x.hv?Math.min(x.hl||0,4):0;   // 12/11 同点だけ
     const okM=m=>{ const n=m.split('(')[0]; return !(state.excl.sp||{})[n]&&!(/\(虹色\)$/.test(m)&&state.rbm==='own'&&!(+(RBOWN2||state.rbown)[n]>0)); }, mv=g=>{ const a=g.members.filter(okM); return a.length?a:g.members; };
-    const altOf=t=>{ const g=t.g, used=new Set(t.use.map(u=>u[0])), out=[];
+    const altOf=t=>{ const g=t.g, used=new Set(t.abs||t.use.map(u=>u[0])), out=[];
       for(const a of AG){ if(a.key===g.key||usedK.has(a.key)||AC[a.key]===0) continue;
         if(a.carry!==g.carry||hlv_(a)!==hlv_(g)||!!a.special!==!!g.special||isFarm(a)!==isFarm(g)) continue;
         if(fset_(a)!==fset_(g)||fs_(a)!==fs_(g)) continue; if([...used].some(k=>Math.min(a.ab[k]||0,4)!==Math.min(g.ab[k]||0,4))) continue;
         out.push(a); }
       return out; };
     R.team.forEach((t,i)=>{
-      const g=t.g; const abs=Object.entries(g.ab).map(([k,v])=>NM(k)+v).join("・");
+      const g=t.g; const abOf=m=>(DATA.animo.find(a=>labelOf(a)===m)||g).ab, ms_=mv(g), abs=Object.entries(abOf(ms_[0])).filter(([k,v])=>ms_.every(m=>abOf(m)[k]===v)).map(([k,v])=>NM(k)+v).join("・");
       const uses=t.use.length?t.use.map(u=>`<span>${NM(u[0])} 約${u[1]}%:${u[2].map(x=>PERS[x]?NM(x)+`(${PERS[x]})`:NM(x)).join("・")}</span>`).join(""):'<span>加工はなし</span>';
       const W={}; for(const [f,x] of Object.entries(t.perFac||{})){const L=PERS[f]; if(L) W[L]=(W[L]||0)+x;}
       const pick=[]; const lost=[];
@@ -480,7 +480,7 @@ function render(){
   // exclusion list
   const WA=WSPL(), WALL=WA.every(n=>state.excl.sp[n]); const xs=[...(WALL?[{k:'w',id:'w',label:`シオサイ群島のアニモ(${WA.length}種):持っていない`}]:[]),...Object.keys(state.excl.sp).filter(n=>!(WALL&&WA.includes(n))).map(n=>({k:'sp',id:n,label:NML(n)+':持っていない'})),...Object.entries(state.excl.g).map(([key,c])=>({k:'g',id:key,label:key.split('／').map(NML).join('／')+':'+(c===0?'持っていない':c+'体まで')}))];
   h+=`<h4 class="tsub" id="xl">除外リスト <small>${xs.length?xs.length+'件':'なし'}</small></h4>`;
-  h+= xs.length?`<p class="foot" style="margin:0 0 8px">固定枠の候補には反映されません。置けるアニモがいない施設は、「自分の条件で計算」で施設のLvを「未購入」にすると、使わない配置を出せます。</p><div class="xlist">${xs.map(x=>`<div class="xitem"><span>${x.label}</span><button type="button" class="btn" data-un="${x.k}" data-id="${esc(x.id)}">解除</button></div>`).join("")}<div><button type="button" class="btn" id="un-all">すべて解除</button></div></div>`:`<p class="foot" style="margin:0">持っていないアニモは、固定されない枠の「持っていない」ボタンや「持っている数」で外せます。外したアニモはここに並び、いつでも元に戻せます。</p>`;
+  h+= xs.length?`<p class="foot" style="margin:0 0 8px">固定枠の候補に反映されるのは、シオサイ群島のアニモをまとめて外したときだけです(ほかに置けるアニモがいない施設には、そのまま出ます)。置けるアニモがいない施設は、「自分の条件で計算」で施設のLvを「未購入」にすると、使わない配置を出せます。</p><div class="xlist">${xs.map(x=>`<div class="xitem"><span>${x.label}</span><button type="button" class="btn" data-un="${x.k}" data-id="${esc(x.id)}">解除</button></div>`).join("")}<div><button type="button" class="btn" id="un-all">すべて解除</button></div></div>`:`<p class="foot" style="margin:0">持っていないアニモは、固定されない枠の「持っていない」ボタンや「持っている数」で外せます。外したアニモはここに並び、いつでも元に戻せます。</p>`;
   h+=`<ul class="notes"><li>実際は作業の合間の移動などもあるので、目安として使ってください(計算の前提は下)。</li></ul></div>`;
   TMH=h; const el=document.getElementById("tm-view"); if(el) el.innerHTML=h;
   save();

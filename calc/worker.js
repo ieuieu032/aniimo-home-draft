@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=fc1229b', 'calc.js?v=fc1229b', 'gen.js?v=fc1229b', 'post.js?v=fc1229b', 'envlay.js?v=fc1229b', 'envneat.js?v=fc1229b');
+importScripts('highs.js?v=fc1229c', 'calc.js?v=fc1229c', 'gen.js?v=fc1229c', 'post.js?v=fc1229c', 'envlay.js?v=fc1229c', 'envneat.js?v=fc1229c');
 let H = null, S = null, GEN = null, POST = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229b')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229c')).arrayBuffer();
     H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=fc1229b')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=fc1229c')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1229b`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1229c`)).json(); return TPL[lv]; }
 // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした枠は、アニモより遅い → 鉱砂から引く分
 function oreCut(r) { const W = { '電遅:鉱山': 0.512, '電遅:鉱:粘土': 0.256, '電遅:鉱:岩石': 0.24 }; let c = 0; (r.names || []).forEach((n, k) => { if (W[n]) c += W[n] * r.x[k]; }); return c; }
 function pwSlow(r) { const o = {}; (r.names || []).forEach((n, k) => { const p = { '電遅:鉱山': '貝殻', '電遅:鉱:粘土': '粘土', '電遅:鉱:岩石': '岩石' }[n]; if (p) o[p] = Math.round(r.x[k]); }); return o; }
@@ -87,7 +87,7 @@ function foodLost(o) {
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229b')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229c')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
       // 12/3 決まった形で組み立てる(設備を一列・格子に、物は設備のまわりの格子に)。入らなければ今までの探し方
       const o = e.data.opt || {}; let r = ENVNEAT.solveNeat(H, e.data.devs, e.data.groups, { maxMs: o.maxMs || 20000, alt: o.alt || 0 });
       if (!r) r = ENVLAY.compose(H, e.data.devs, e.data.groups, { maxMs: 20000 });   // 12/23 重なる2台の位置を全部試す
@@ -101,6 +101,7 @@ onmessage = async (e) => {
     const PH = k => postMessage({ id, type: 'phase', k });   // 12/1 ユーザー: 今何の計算をしているか
     prepGroups(T, cond, lv);   // 12/2 下の「買う順番」でも使うので関数に
     let full = AniimoCalc.calc(T, cond, H, { onStep: (n, r, p) => postMessage({ id, type: 'step', n, p }), onPhase: PH }); let anyTL = !!(full && full.tl);   // 11/22 ユーザー: 仮の結果は出さない
+    if (!full && AniimoCalc.tl()) { postMessage({ id, type: 'none', why: [], tl: true }); return; }   // 12/29 時間の上限までに1つも見つからなかった
     if (!full) {   // 11/27 占有アニモの上限で組めないときは、この条件で組める一番少ない数を探して伝える
       let occMin; if (cond.occMax !== undefined && cond.occMax !== null) { const c0 = Object.assign({}, cond); delete c0.occMax; const r0 = AniimoCalc.calc(T, c0, H, { quick: true });
         if (r0) { let lo = cond.occMax + 1, hi = Math.round(r0.occ); while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (AniimoCalc.calc(T, Object.assign({}, cond, { occMax: mid }), H, { quick: true })) hi = mid; else lo = mid + 1; } occMin = hi; } }
