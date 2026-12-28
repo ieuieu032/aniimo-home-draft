@@ -170,7 +170,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229b"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -474,8 +474,10 @@ async function run(o) {
     plan = F.plan; }
   const { steps, states, exact, R2 } = F;
   // 急がなくていいもの: 計画に入らなかった1Lv目の上げ方を、値段あたりの1日のコインが多い順
-  const used = {}; for (const [id, L] of plan) used[id + ':' + L] = (used[id + ':' + L] || 0) + 1;
-  const rest = gs.map(g => ({ f: g.f, L: g.s, n: g.k - (used[g.id + ':' + g.s] || 0), price: price(g.f, g.s), day: g.d1.c * 1440 })).filter(x => x.n > 0 && x.day > 1 && isFinite(x.price)).sort((a, b) => b.day / b.price - a.day / a.price);
+  // 12/29 順番を全部終えた状態から1台だけ買う・上げたときの増え方で出す(始めの状態の1台目の増え方だと、効果のない2台目にも同じ額が出ていた)
+  const end = states.length ? states[states.length - 1] : S, eg = o.allMax ? [] : groupsOf(end, MAX, P);
+  const RE = eg.length ? await o.evalRates([end].concat(eg.map(g => bump(end, g.f, g.s, g.s + 1, 1))), 'rest') || [] : [];
+  const rest = !RE[0] ? [] : eg.map((g, i) => ({ f: g.f, L: g.s, n: g.k, price: price(g.f, g.s), day: RE[i + 1] ? (RE[i + 1].c - RE[0].c) * 1440 : 0 })).filter(x => x.n > 0 && x.day > 1 && isFinite(x.price)).sort((a, b) => b.day / b.price - a.day / a.price);
   return { T0, Test: best, plan, steps, exact, rest, states, r0, rEnd: R2 && R2.length ? R2[R2.length - 1] : r0, groups: gs.map(g => ({ f: g.f, s: g.s, k: g.k, M: g.M, d1: g.d1 })), solves: jobs.length + nEx };
 }
 const API = { run, groupsOf };
@@ -486,7 +488,7 @@ const CXPRICE={"畑": [10, 60, 700, 6200, 23500, 107000, 480000, 2180000], "森"
 // 次のキャンパーLvに上げるのに、置いてあることが必要な施設 [施設, 台数, Lv]。Lv.20→21 は施設の条件なし
 const CXPLACE={"2":[["畑",6,1],["森",3,1]],"3":[["畑",8,1],["森",4,1],["鉱山",2,1]],"4":[["畑",10,1],["森",5,1],["井戸",1,1]],"5":[["畑",12,1],["森",6,1],["鉱山",3,1]],"6":[["畑",14,1],["森",7,1]],"7":[["畑",16,1],["森",8,1],["鉱山",4,1]],"8":[["畑",18,1],["森",9,1],["井戸",2,1]],"9":[["畑",20,1],["森",10,1],["鉱山",5,1]],"10":[["畑",22,1],["森",11,1]],"11":[["畑",24,1],["森",12,1],["鉱山",6,1]],"12":[["畑",26,1],["森",13,1]],"13":[["畑",28,1],["森",14,1],["鉱山",7,1]],"14":[["畑",30,1],["森",15,1]],"15":[["畑",32,1],["森",16,1],["鉱山",8,1]],"16":[["畑",34,1],["森",17,1]],"17":[["畑",36,1],["森",18,1],["鉱山",9,1]],"18":[["畑",38,1],["森",19,1]],"19":[["畑",40,1],["森",20,1],["鉱山",10,1]],"21":[["畑",40,8],["井戸",4,1]],"22":[["畑",42,1],["森",21,1]]};
 const CXP={busy:false, res:null, ws:[], id:0, done:0, total:0, ph:"", t0:0, tm:0};
-function cxpNum(t){ t=String(t).normalize("NFKC").replace(/[,、\s]/g,""); const m=t.match(/^(?:(\d+(?:\.\d+)?)[億亿억])?(?:(\d+(?:\.\d+)?)[万萬만])?(\d+)?/); return m&&(m[1]||m[2])?String(Math.round((+m[1]||0)*1e8+(+m[2]||0)*1e4+(+m[3]||0))):t.replace(/[^0-9]/g,"").slice(0,12); }
+function cxpNum(t){ t=String(t).normalize("NFKC").replace(/[,、\s]/g,"").replace(/^\d{1,3}(?:\.\d{3})+(?!\d)/,x=>x.replace(/\./g,"")); const U={"千":1e3,"천":1e3,k:1e3,"万":1e4,"萬":1e4,"만":1e4,m:1e6,"億":1e8,"亿":1e8,"억":1e8}; let sum=0, sec=0, n=null; for(const x of t.toLowerCase().matchAll(/(\d+(?:\.\d+)?)|([千천k万萬만m億亿억])/g)){ if(x[1]){ n=+x[1]; continue; } const u=U[x[2]]; if(u===1e3){ sec+=(n===null?1:n)*u; n=null; } else { sum+=(sec+(n||0))*u; sec=0; n=null; } } const v=Math.round(sum+sec+(n||0)); return /\d/.test(t)?String(v).slice(0,12):""; }
 function cxpCoin(){ try{ const v=localStorage.getItem("aniimo-draft-cxpcoin"); return v===null?"":v; }catch(e){ return CXP.coin||""; } }
 function cxpState(c,m){   // 今の施設の状態: {施設名: [1台ずつのLv(0=未購入)]} と最大Lv
   const S={}, MAX={}, A=cxFlArr(c,m);
@@ -503,7 +505,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229b")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -528,7 +530,7 @@ async function cxpRun(){
       evalRates:async(sts,ph)=>{ if(ph==="check"){ CXP.ph="plan"; cxpTick(); await new Promise(z=>setTimeout(z,30)); } return cxpEval(lv,sts.map(mk),ph); }});
     if(!r) throw new Error("none");
     CXP.res={lv, base:JSON.stringify(S), coin, mode, r, ck:cxpCk(lv,c)}; CXP.msg="";
-  }catch(e){ CXP.err=String(e&&e.message||e); if(CXP.busy) CXP.msg=m.ev&&cxEv(c)[1]>0&&cxLampN(c,m)===0?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":"調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
+  }catch(e){ CXP.err=String(e&&e.message||e); if(CXP.busy) CXP.msg=m.ev&&cxEv(c)[1]>0&&cxLampN(c,m)===0?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":CXP.err==="none"?"この条件では配置が組めませんでした。その他の条件で施設を減らしすぎていないか確かめてください(食料を作る畑なども要ります)。":"調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
   cxpKill(); CXP.busy=false; clearInterval(CXP.tm); render(); }
 function cxpWhen(t,all){ const h=t/60; if(all){ if(!(t>0.5)) return `<span class="cxpnow">全部今すぐ買える</span>`; return h<48?`<span>全部買えるのは約${Math.max(1,Math.round(h))}時間後</span>`:`<span>全部買えるのは約${Math.round(h/24)}日後</span>`; }
   if(!(t>0.5)) return `<span class="cxpnow">今すぐ買える</span>`; return h<48?`<span>約${Math.max(1,Math.round(h))}時間後</span>`:`<span>約${Math.round(h/24)}日後</span>`; }   // 12/2 まとめた行は最後の1つが買える時
@@ -552,7 +554,7 @@ function cxpUI(c,m){
     const onStep=r.states.some(st=>CN(st)===cur);
     h+=`<p class="cxph2"><b>${R.mode==="coin"?"コインを優先した順番":"木材・鉱砂を優先した順番"}</b></p>`;
     if(cur!==base&&!onStep) h+=`<p class="foot cxwarn">施設のLvを変えたので、下の順番は変える前の状態から調べたものです。</p>`;
-    if(R.ck&&(R.ck!==cxpCk(state.lv,c)||R.coin!==(+cxpCoin()||0))) h+=`<p class="foot cxwarn">条件か所持コインを変えたので、下の順番は変える前の条件で調べたものです。</p>`;
+    if(R.ck) h+=`<p class="foot cxwarn cxpck"${R.ck!==cxpCk(state.lv,c)?" data-ck":R.coin===(+cxpCoin()||0)?" hidden":""}>条件か所持コインを変えたので、下の順番は変える前の条件で調べたものです。</p>`;
     if(cur!==base) h+=`<button type="button" class="cxbtn2 cxpshow" data-cxpshow="-1">施設のLvを調べたときの状態に戻す</button>`;
     if(!r.steps.length) h+=`<p class="foot">今の状態から買っても、Lvアップは早くなりません。</p>`;
     else { const when=r.exact?r.exact.when:null; let k=0; const tl=r.steps.map(st=>{ const t=when?when[k+st.n-1]:null; k+=st.n; return t; });
@@ -567,15 +569,15 @@ function cxpUI(c,m){
       r.steps.forEach((st,i)=>{ if(nNow>1&&i<nNow) return; li+=row(i,`<div class="cxpa">${cxpAct(st.f,CL.row(i))}${st.must?` <span class="tag cxpmust">${st.must===2?"Lvアップに必要":"納品用"}</span>`:""}</div>`,st.cost,tl[i]===null?"":cxpWhen(tl[i],st.n>1)); });
       h+=`<ol class="cxpl">${li}</ol>`;
       h+=`<p class="foot">買うたびに一番よい配置が変わります。「この時点の配置を見る」を押すと、「その他の条件」の施設のLvをその時点に変えて配置を計算します。「〜後」は今の所持コインからの目安です。</p><p class="foot cxwarn">押すと、今出ている配置の結果は消えます(この順番の一覧は残ります)。今の結果を残したいときは、先に「この結果を保存して、あとで見比べる」で保存してください。</p>`; }
-    if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>{ const inS=r.steps.some(st=>st.f===x.f&&st.parts.some(pt=>pt.L===x.L)); return `<li>${cxpAct(x.f,[{L:x.L,n:1,lab:inS?`残りの${x.n}台`:""}])}${!inS&&x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString("en-US")}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString("en-US")}コイン</span></li>`; }).join("")}</ul></details>`; } }
+    if(r.rest&&r.rest.length){ h+=`<details class="cxprest"><summary>急がなくていいもの(Lvアップは早くならない・1日に増えるコインが値段のわりに多い順)</summary><ul>${r.rest.slice(0,12).map(x=>{ const inS=r.steps.some(st=>st.f===x.f&&st.parts.some(pt=>pt.L===x.L)); return `<li>${cxpAct(x.f,[{L:x.L,n:1,lab:inS?`残りの${x.n}台`:""}])}${!inS&&x.n>1?`<span>(×${x.n}まで)</span>`:""}<span>・</span><span>${x.price.toLocaleString("en-US")}コイン</span><span>・</span><span>1日 約+${Math.round(x.day).toLocaleString("en-US")}コイン</span></li>`; }).join("")}</ul><p class="foot">「1日 約+」は、上の順番を全部終えたあとに、1台だけ買う・上げたときの目安です。</p></details>`; } }
   return h+`</fieldset>`; }
 document.getElementById("view").addEventListener("click",e=>{
   if(e.target.id==="cxp-go"){ if(!CXP.busy&&!CX.busy) cxpRun(); return; }
   if(e.target.id==="cxp-stop"){ CXP.id++; cxpKill(); CXP.busy=false; clearInterval(CXP.tm); CXP.msg="止めました。"; render(); return; }
-  const b=e.target.closest("[data-cxpshow]"); if(b&&CXP.res){ const i=+b.dataset.cxpshow, St=i<0?JSON.parse(CXP.res.base):CXP.res.r.states[i]; if(!St) return; const m=CXMETA[state.lv]; cxpApply(cxCond(),m,JSON.parse(JSON.stringify(St))); render(); cxRun(); const g=document.getElementById("cx-go"); if(g) g.scrollIntoView({block:"center"}); }
+  const b=e.target.closest("[data-cxpshow]"); if(b&&CXP.res){ const i=+b.dataset.cxpshow, St=i<0?JSON.parse(CXP.res.base):CXP.res.r.states[i]; if(!St) return; const m=CXMETA[state.lv]; cxpApply(cxCond(),m,JSON.parse(JSON.stringify(St))); render(); if(!(CX.busy&&CX.key===cxKey())) cxRun(); const g=document.getElementById("cx-go"); if(g) g.scrollIntoView({block:"center"}); }
 });
 document.getElementById("view").addEventListener("change",e=>{ if(e.target.id!=="cxp-mode") return; CXP.mode=e.target.value; try{ localStorage.setItem("aniimo-draft-cxpmode",e.target.value); }catch(_){} });
-document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=cxpNum(e.target.value); CXP.coin=v; try{ localStorage.setItem("aniimo-draft-cxpcoin",v); }catch(_){} });
+document.getElementById("view").addEventListener("input",e=>{ if(e.target.id!=="cxp-coin") return; const v=cxpNum(e.target.value); CXP.coin=v; try{ localStorage.setItem("aniimo-draft-cxpcoin",v); }catch(_){} const w=document.querySelector(".cxpck"); if(w&&CXP.res&&!w.hasAttribute("data-ck")) w.hidden=CXP.res.coin===(+v||0); });
 
 // 12/3 ユーザー: 施設のLvを前のLvの最大に(Lvが上がった直後の状態)
 function cxFlPrev(){ const m=CXMETA[state.lv], P=CXMETA[String(+state.lv-1)]; if(!P) return; const S={};
@@ -590,7 +592,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229a"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229b"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -626,26 +628,26 @@ function cxSum(lv,c){ const m=CXMETA[lv]||{}, p=[], S=t=>`<span>${t}</span>`; p.
   const ow=[...new Set(ms.flatMap(x=>Object.entries((c.own||{})[x]||{}).filter(a=>a[1]).map(a=>a[0])))]; if(ow.length) p.push(S("もう持っている材料")+":"+ow.map(x=>S(esc(cxDn(x)))).join("・"));
   return p.join(" / "); }
 function cxSaveUI(){ const a=cxSaved(), cur=CX.res&&CX.res.key===cxKey()&&!CX.busy; let h="";
-  if(cur){ const same=a.find(x=>x.key===CX.res.key), done=!!same&&(CX.res.saved||(same.v||"")===CXVER); h+=`<div class="cxsave">${done?`<span class="foot">この結果は保存済みです。</span>`:(!same&&a.length>=CXSAVEN)?`<span class="foot">保存は${CXSAVEN}件までです。下の一覧から消すと保存できます。</span>`:`<button type="button" class="cxbtn2" id="cx-save">${same?"保存した結果を、この結果で上書きする":"この結果を保存して、あとで見比べる"}</button>`}</div>`; }
+  if(cur){ const same=a.find(x=>x.key===CX.res.key), done=!!same&&(CX.res.saved||((same.v||"")===CXVER&&!(same.tl&&!CX.res.tl)&&!(CX.res.o.coin>same.o.coin+1e-6))); h+=`<div class="cxsave">${done?`<span class="foot">この結果は保存済みです。</span>`:(!same&&a.length>=CXSAVEN)?`<span class="foot">保存は${CXSAVEN}件までです。下の一覧から消すと保存できます。</span>`:`<button type="button" class="cxbtn2" id="cx-save">${same?"保存した結果を、この結果で上書きする":"この結果を保存して、あとで見比べる"}</button>`}</div>`; }
   if(a.length){ const best={}; for(const x of a) best[x.lv]=Math.max(best[x.lv]||0,x.o.coin||0);
-    h+=`<details class="cxsaved"${CX.openSaved===false?"":" open"}><summary>保存した結果(${a.length}/${CXSAVEN})</summary><div class="tbl"><table><tr><th>Lv</th><th>コイン/日</th><th>占有アニモ</th><th>条件</th></tr>${a.map((x,i)=>`<tr${CX.res&&CX.res.key===x.key&&state.lv===x.lv?' class="cxnow"':""}><td>Lv.${esc(x.lv)}</td><td class="num"><b>約${Math.round(x.o.coin*1440/10000).toLocaleString("en-US")}万</b>${x.o.coin<best[x.lv]?`<br><span class="foot"><span>最大より</span> ${((x.o.coin/best[x.lv]-1)*100).toFixed(1)}%</span>`:""}</td><td class="num">${x.o.animo}体</td><td class="cxcond">${cxSum(x.lv,x.cond)}<br><span class="foot">${(d=>`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date(x.t))}</span><div class="cxsvb"><button type="button" class="cxbtn2" data-cxshow="${i}">表示</button><button type="button" class="cxbtn2 cxdel" data-cxdel="${i}">削除</button></div></td></tr>`).join("")}</table></div><p class="foot" style="margin:6px 14px 10px">保存はこの端末のブラウザだけに残ります。「表示」を押すと、その条件と結果に切り替わります。</p></details>`; }
+    h+=`<details class="cxsaved"${CX.openSaved===false?"":" open"}><summary>保存した結果(${a.length}/${CXSAVEN})</summary><div class="tbl"><table><tr><th>Lv</th><th>コイン/日</th><th>占有アニモ</th><th>条件</th></tr>${a.map((x,i)=>`<tr${CX.res&&CX.res.key===x.key&&state.lv===x.lv?' class="cxnow"':""}><td>Lv.${esc(x.lv)}</td><td class="num"><b>約${Math.round(x.o.coin*1440/10000).toLocaleString("en-US")}万</b>${x.o.coin<best[x.lv]?`<br><span class="foot"><span>最大より</span> ${((x.o.coin/best[x.lv]-1)*100).toFixed(1)}%</span>`:""}</td><td class="num">${x.o.animo}体</td><td class="cxcond">${cxSum(x.lv,x.cond)}<br><span class="foot">${(d=>`${d.getMonth()+1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2,"0")}`)(new Date(x.t))}</span><div class="cxsvb"><button type="button" class="cxbtn2" data-cxshow="${x.t}">表示</button><button type="button" class="cxbtn2 cxdel" data-cxdel="${x.t}">削除</button></div></td></tr>`).join("")}</table></div><p class="foot" style="margin:6px 14px 10px">保存はこの端末のブラウザだけに残ります。「表示」を押すと、その条件と結果に切り替わります。</p></details>`; }
   return h; }
 document.getElementById("view").addEventListener("click",e=>{
-  if(e.target.id==="cx-save"&&CX.res){ const a=cxSaved(), ix=a.findIndex(x=>x.key===CX.res.key); if(ix<0&&a.length>=CXSAVEN) return; const nw={t:Date.now(),lv:state.lv,cond:JSON.parse(JSON.stringify(cxCond())),key:CX.res.key,o:CX.res.o,v:CXVER,tl:!!CX.res.tl}; if(ix>=0) a[ix]=nw; else a.push(nw); if(!cxSaveSet(a)) CX.msg="保存できませんでした(ブラウザの保存領域がいっぱいか、使えない設定です)。"; CX.openSaved=true; render(); return; }
-  const sh=e.target.closest("[data-cxshow]"); if(sh){ const x=cxSaved()[+sh.dataset.cxshow]; if(!x) return; cxStop(); state.lv=x.lv; CX.cond[x.lv]=JSON.parse(JSON.stringify(x.cond)); CX.res={key:cxKey(),o:x.o,final:true,saved:true,tl:!!x.tl}; CX.msg=(x.v||"")===CXVER?"":"この結果は前のバージョンのページで計算したものです。「計算する」を押すと、今のページで計算し直せます。"; CX.msgL=null; CX.prev=null; CX.why=[]; CX.openSaved=true; const y0=(document.querySelector(".cxsaved")||sh).getBoundingClientRect().top; render(); const el=document.querySelector(".cxsaved"); if(el) window.scrollBy(0,el.getBoundingClientRect().top-y0); return; }   // 11/24 ユーザー: 表示で一番上に戻らない(保存した結果の一覧を同じ位置に残す)
-  const dl=e.target.closest("[data-cxdel]"); if(dl){ const a=cxSaved(); a.splice(+dl.dataset.cxdel,1); cxSaveSet(a); CX.openSaved=true; render(); return; }
+  if(e.target.id==="cx-save"&&CX.res){ const a=cxSaved(), ix=a.findIndex(x=>x.key===CX.res.key); if(ix<0&&a.length>=CXSAVEN) return; const nw={t:Date.now(),lv:state.lv,cond:JSON.parse(JSON.stringify(cxCond())),key:CX.res.key,o:CX.res.o,v:CX.res.saved?CX.res.v:CXVER,tl:!!CX.res.tl}; if(ix>=0) a[ix]=nw; else a.push(nw); if(!cxSaveSet(a)) CX.msg="保存できませんでした(ブラウザの保存領域がいっぱいか、使えない設定です)。"; CX.openSaved=true; render(); return; }
+  const sh=e.target.closest("[data-cxshow]"); if(sh){ const x=cxSaved().find(y=>String(y.t)===sh.dataset.cxshow); if(!x){ render(); return; } cxStop(); state.lv=x.lv; CX.cond[x.lv]=JSON.parse(JSON.stringify(x.cond)); CX.res={key:cxKey(),o:x.o,final:true,saved:true,v:x.v||"",tl:!!x.tl}; CX.msg=(x.v||"")===CXVER?"":"この結果は前のバージョンのページで計算したものです。「計算する」を押すと、今のページで計算し直せます。"; CX.msgL=null; cxPrevSet(null); CX.why=[]; CX.openSaved=true; const y0=(document.querySelector(".cxsaved")||sh).getBoundingClientRect().top; render(); const el=document.querySelector(".cxsaved"); if(el) window.scrollBy(0,el.getBoundingClientRect().top-y0); return; }   // 11/24 ユーザー: 表示で一番上に戻らない(保存した結果の一覧を同じ位置に残す)
+  const dl=e.target.closest("[data-cxdel]"); if(dl){ cxSaveSet(cxSaved().filter(y=>String(y.t)!==dl.dataset.cxdel)); CX.openSaved=true; render(); return; }
 });
 document.getElementById("view").addEventListener("toggle",e=>{ if(e.target.classList&&e.target.classList.contains("cxsaved")) CX.openSaved=e.target.open; if(e.target.classList&&e.target.classList.contains("cxmore")) CX.openMore=e.target.open; },true);
 document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-morereset") return; const c=cxCond(), m=CXMETA[state.lv]; c.fl={}; c.dev={}; c.tp={}; c.human=0; delete c.hum2; c.sp=Object.fromEntries(m.sp.map(n=>[n,true])); CX.shareMsg=""; render(); });
-document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-prev"||!CX.prev) return; cxStop(); CX.cond[CX.prev.lv]=JSON.parse(CX.prev.c); CX.prev=null; CX.res=null; CX.why=[]; CX.msg=""; CX.shareMsg=""; CX.shareUrl=""; render(); });
+document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-prev"||!CX.prev) return; cxStop(); CX.cond[CX.prev.lv]=JSON.parse(CX.prev.c); cxPrevSet(null); CX.res=null; CX.why=[]; CX.msg=""; CX.shareMsg=""; CX.shareUrl=""; render(); });
 function cxGA(r){ try{ if(window.cxTrack) window.cxTrack(r,Date.now()-CX.t0,CX.id); }catch(e){} }   // 12/20 計算の終わり方の計測(index.html)
 function cxStop(r){ if(!CX.busy) return; cxGA(r||"条件を変えた"); try{CX.w.onerror=CX.w.onmessage=null; CX.w.terminate();}catch(e){} CX.w=null; CX.busy=false; clearInterval(CX.tm); CX.msg="条件が変わったので計算を止めました。「計算する」でやり直してください。"; CX.msgL=null; }
 // 11/25 ユーザー: 選んだ条件をほかの人に共有するリンク(#cx=…)。開いた人の画面に条件が入り、計算は開いた人が押す
-let CXSHARE=null; try{ const h=String(location.hash||""); if(h.startsWith("#cx=")){ const b=h.slice(4).replace(/-/g,"+").replace(/_/g,"/"); CXSHARE=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+"===".slice((b.length+3)%4)),ch=>ch.charCodeAt(0)))); } }catch(e){ CXSHARE=null; }
+let CXSHARE=null; try{ const h=String(location.hash||""); if(h.startsWith("#cx=")){ const b=h.slice(4).replace(/-/g,"+").replace(/_/g,"/"); CXSHARE=JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(b+"===".slice((b.length+3)%4)),ch=>ch.charCodeAt(0)))); } }catch(e){ CXSHARE={bad:1}; }
 addEventListener("hashchange",()=>{ if(location.hash.startsWith("#cx=")) location.reload(); });
 function cxShareUrl(){ const c=cxCond(), d=cxDefault(state.lv), o={}; for(const k in c){ if(k==="must"){ const m=c.must.filter(Boolean); if(m.length) o.must=m; continue; } if(k==="own"){ const w={}; for(const it in c.own){ const t={}; for(const x in c.own[it]) if(c.own[it][x]) t[x]=true; if(Object.keys(t).length) w[it]=t; } if(Object.keys(w).length) o.own=w; continue; } if(c[k]&&typeof c[k]==="object"){ const t={}; for(const x in c[k]) if(JSON.stringify(c[k][x])!==JSON.stringify((d[k]||{})[x])) t[x]=c[k][x]; if(Object.keys(t).length) o[k]=t; } else if(JSON.stringify(c[k])!==JSON.stringify(d[k])) o[k]=c[k]; }   // 初期値と同じものは入れない(リンクを短く)
   if((CXMETA[state.lv]||{}).ev) o.slots=+c.slots||0;
-  const js=JSON.stringify({v:1,lv:state.lv,c:o}), u=new TextEncoder().encode(js); let bin=""; for(const x of u) bin+=String.fromCharCode(x); const lk=new URL(location.search,window.AROOT||location.href); lk.searchParams.delete("noga"); lk.hash=""; return lk.href+"#cx="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+  const js=JSON.stringify({v:1,lv:state.lv,c:o}), u=new TextEncoder().encode(js); let bin=""; for(const x of u) bin+=String.fromCharCode(x); const lk=new URL(location.search,window.AROOT||location.href); lk.searchParams.delete("noga"); lk.searchParams.delete("lang"); lk.hash=""; return lk.href+"#cx="+btoa(bin).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
 function cxApplyShare(x){ try{ const lv=String(x&&x.lv); if(!x||x.v!==1||!CXMETA[lv]) return false; const m=CXMETA[lv], d=cxDefault(lv), c=x.c||{};
     for(const k of ["slots","swMax"]) if(Number.isFinite(c[k])) d[k]=c[k];
     if(m.ev&&Number.isFinite(c.evA)&&Number.isFinite(c.evB)){ const q=(v,x)=>Math.max(0,Math.min(x,Math.floor(v))), F=(S=>[S("畑"),S("森")])(k=>+(((m.fl||[]).find(a=>a[0]===k)||[])[2])||99); d.evA=q(c.evA,F[0]); d.evB=q(c.evB,F[1]); d.slots=d.evA+d.evB; }
@@ -669,15 +671,16 @@ function cxApplyShare(x){ try{ const lv=String(x&&x.lv); if(!x||x.v!==1||!CXMETA
 document.getElementById("view").addEventListener("click",e=>{ if(e.target.id!=="cx-share") return; const url=cxShareUrl(), done=()=>{ CX.shareMsg="リンクをコピーしました。送りたい人に貼り付けてください。"; CX.shareUrl=""; render(); }, fail=()=>{ CX.shareMsg="コピーできなかったので、下のリンクを長押し(右クリック)でコピーしてください。"; CX.shareUrl=url; render(); };
   try{ navigator.clipboard.writeText(url).then(done,fail); }catch(err){ fail(); } });
 let CXRESTORED=false;
-function cxKeep(){ try{ localStorage.setItem("aniimo-draft-home3",JSON.stringify(state)); localStorage.setItem("aniimo-draft-cxcond",JSON.stringify(CX.cond)); }catch(e){} }
+function cxKeep(){ try{ localStorage.setItem("aniimo-draft-home3",JSON.stringify(state)); let o=null; try{ o=JSON.parse(localStorage.getItem("aniimo-draft-cxcond")); }catch(_){} if(!o||typeof o!=="object") o={}; o[state.lv]=CX.cond[state.lv]; localStorage.setItem("aniimo-draft-cxcond",JSON.stringify(o)); }catch(e){} }
 function cxRestore(){ try{ const o=JSON.parse(localStorage.getItem("aniimo-draft-cxcond")||"null"); if(!o||typeof o!=="object") return; const lv0=state.lv, cx0=state.cx;
   for(const lv in o) cxApplyShare({v:1,lv,c:o[lv]}); state.lv=lv0; state.cx=cx0; CX.msg=""; CX.res=null; CX.why=[]; }catch(e){} }
+function cxPrevSet(p){ CX.prev=p; try{ if(p) localStorage.setItem("aniimo-draft-cxprev",JSON.stringify(p)); else localStorage.removeItem("aniimo-draft-cxprev"); }catch(_){} }
 function render(){
-  ibClose(); urlLv();
-  if(!CXRESTORED){ CXRESTORED=true; cxRestore(); }
-  if(CXSHARE){ const x=CXSHARE; CXSHARE=null; const l0=String(x&&x.lv), p0=CX.cond[l0]?JSON.stringify(CX.cond[l0]):null; if(cxApplyShare(x)){ CX.prev=p0&&cxKeyOf(l0,JSON.parse(p0))!==cxKeyOf(l0,cxDefault(l0))&&cxKeyOf(l0,JSON.parse(p0))!==cxKeyOf(l0,CX.cond[l0])?{lv:l0,c:p0}:null; try{ history.replaceState(null,"",location.href.split("#")[0]); }catch(e){} } }
+  const fq=(document.getElementById("cx-find")||{}).value||""; ibClose(); urlLv();
+  if(!CXRESTORED){ CXRESTORED=true; cxRestore(); try{ const p=JSON.parse(localStorage.getItem("aniimo-draft-cxprev")||"null"); if(p&&CXMETA[p.lv]&&typeof p.c==="string"&&JSON.parse(p.c)&&Date.now()-p.t<7*864e5) CX.prev=p; }catch(_){} }
+  if(CXSHARE){ const x=CXSHARE; CXSHARE=null; const l0=String(x&&x.lv), p0=CX.cond[l0]?JSON.stringify(CX.cond[l0]):null; if(cxApplyShare(x)){ const own=CX.prev&&CX.prev.lv===l0&&p0&&cxKeyOf(l0,JSON.parse(p0))===CX.prev.s?CX.prev.c:p0; cxPrevSet(own&&cxKeyOf(l0,JSON.parse(own))!==cxKeyOf(l0,cxDefault(l0))&&cxKeyOf(l0,JSON.parse(own))!==cxKeyOf(l0,CX.cond[l0])?{lv:l0,c:own,s:cxKeyOf(l0,CX.cond[l0]),t:Date.now()}:null); } else { state.cx=true; CX.msg="共有リンクを読み込めませんでした。リンクが途中で切れていないか確かめてください。"; } try{ history.replaceState(null,"",location.href.split("#")[0]); }catch(e){} }
   if(CX.busy&&(!state.cx||cxKey()!==CX.key)) cxStop();   // 11/23 ユーザー: 計算中に条件を変えたら止める
-  { const k=cxKey(); if(CX.msg&&!CX.busy&&CX.msgL===CX.msg&&CX.msgK!==k){ CX.msg=""; CX.why=[]; } CX.msgL=CX.busy?null:CX.msg; CX.msgK=k; }
+  { const k=cxKey(); if(CX.shareK!==k){ CX.shareMsg=""; CX.shareUrl=""; } CX.shareK=k; if(CXP.msg&&!CXP.busy&&CXP.msgL===CXP.msg&&CXP.msgK!==k) CXP.msg=""; CXP.msgL=CXP.busy?null:CXP.msg; CXP.msgK=k; if(CX.msg&&!CX.busy&&CX.msgL===CX.msg&&CX.msgK!==k){ CX.msg=""; CX.why=[]; } CX.msgL=CX.busy?null:CX.msg; CX.msgK=k; }
   if(!state.cx){ render0(); cxToggle(); return; }
   const lv=state.lv, r=CX.res&&CX.res.key===cxKey()?CX.res.o:null;
   if(r){ const keep=D[lv], st={ms:state.ms,ev:state.ev,rbv:state.rbv,alt:state.alt,alt2:state.alt2,k:state.k,dl:state.dl,nf:state.nf}; state.nf=!(CXMETA[lv].ev&&cxCond().slots>0);
@@ -686,7 +689,7 @@ function render(){
     try{ render0(); } finally { D[lv]=keep; Object.assign(state,st); }
     document.querySelectorAll("#view .cxhide").forEach(e=>e.remove());
   } else { document.getElementById("view").innerHTML=""; document.querySelectorAll("#seg-level button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.lv===state.lv)); }
-  cxPanel(); cxToggle();
+  cxPanel(); cxToggle(); { const f=document.getElementById("cx-find"); if(f&&fq){ f.value=fq; cxFind(); } }
   cxKeep();
 }
 document.getElementById("view").addEventListener("click",e=>{const b=e.target.closest("[data-cx]"); if(b){state.cx=b.dataset.cx==="1"; render(); return;} const w=e.target.closest("[data-cxsw]"); if(w){cxCond().sw=w.dataset.cxsw==="1"; render(); return;} if(e.target.closest("#cx-stop")){ cxStop("止めた"); CX.msg="計算を止めました。"; render(); return; } if(e.target.closest("#cx-go")) cxRun();});
@@ -704,7 +707,7 @@ function cxFind(){ const inp=document.getElementById("cx-find"), box=document.ge
   box.innerHTML=hits.length?hits.slice(0,12).map(([v,l])=>`<button type="button" class="cxhit" data-cxpick="${esc(v)}">${esc(l)}</button>`).join("")+(hits.length>12?`<span class="foot">ほか${hits.length-12}件</span>`:""):`<span class="foot">見つかりません</span>`; }
 document.getElementById("view").addEventListener("input",e=>{ if(e.target.id==="cx-find") cxFind(); });
 document.getElementById("view").addEventListener("click",e=>{ const x=e.target.closest("[data-cxclr]"); if(!x) return; e.preventDefault(); const c=cxCond(), q=+x.dataset.cxclr, old=c.must[q]; if(old) delete c.own[old]; c.must[q]=""; c.must=c.must.filter(Boolean).concat(Array(CXMUSTN).fill("")).slice(0,CXMUSTN); render(); });   // 11/25 ユーザー: 選んだ品物を「なし」に戻す×ボタン
-document.getElementById("view").addEventListener("click",e=>{ const b=e.target.closest("[data-cxpick]"); if(!b) return; const c=cxCond(); const i=c.must.findIndex(x=>!x); if(i<0) return; c.must[i]=b.dataset.cxpick; render(); const f=document.getElementById("cx-find"); if(f) f.focus(); });
+document.getElementById("view").addEventListener("click",e=>{ const b=e.target.closest("[data-cxpick]"); if(!b) return; const c=cxCond(); const i=c.must.findIndex(x=>!x); if(i<0) return; c.must[i]=b.dataset.cxpick; { const f0=document.getElementById("cx-find"); if(f0) f0.value=""; } render(); const f=document.getElementById("cx-find"); if(f) f.focus(); });
 document.getElementById("view").addEventListener("change",e=>{const t=e.target, c=cxCond(); if(t.id==="cx-long"){ try{ localStorage.setItem("aniimo-draft-cxlong",t.checked?"1":"0"); }catch(_){} CX.long=t.checked; render(); return; } if(t.id==="cx-slots"){c.slots=+t.value; delete c.evA; delete c.evB;} else if(t.id==="cx-evA"||t.id==="cx-evB"){ const [a,b]=cxEv(c); c.evA=t.id==="cx-evA"?+t.value:a; c.evB=t.id==="cx-evB"?+t.value:b; c.slots=c.evA+c.evB; } else if(t.id==="cx-swmax"){c.swMax=+t.value;} else if(t.id==="cx-occ"){c.occ=t.value;} else if(t.id==="cx-has"){c.has=t.checked;} else if(t.id==="cx-pl"){c.pl=t.value;} else if(t.id==="cx-sw"){c.sw=t.value==="1"; c.ms=t.value==="2"||t.value==="3"; c.msOwn=t.value==="3";} else if(t.dataset.cxrb){c.rb[t.dataset.cxrb]=+t.value;} else if(t.dataset.cxsp){c.sp[t.dataset.cxsp]=t.checked; if(!t.checked&&c.must.includes(t.dataset.cxsp)){ delete c.own[t.dataset.cxsp]; c.must=c.must.filter(x=>x&&x!==t.dataset.cxsp).concat(Array(CXMUSTN).fill("")).slice(0,CXMUSTN); }} else if(t.dataset.cxtp){c.tp=c.tp||{}; if(t.checked) delete c.tp[t.dataset.cxtp]; else c.tp[t.dataset.cxtp]=false;} else if(t.id==="cx-prb"){c.prb=+t.value;} else if(t.id==="cx-human"){if(+t.value) c.human=+t.value; else delete c.human;} else if(t.dataset.hum2!==undefined){c.hum2=(c.hum2||[]).slice(); c.hum2[+t.dataset.hum2]=+t.value;} else if(t.dataset.cxdev){c.dev=c.dev||{}; const a=CXMETA[state.lv].dev.find(x=>x[0]===t.dataset.cxdev); if(a&&+t.value===a[2]) delete c.dev[a[0]]; else c.dev[t.dataset.cxdev]=+t.value;} else if(t.dataset.cxflu!==undefined){cxFlSetU(c,t.dataset.cxflu,+t.dataset.i,+t.value);} else if(t.dataset.cxflc!==undefined){cxFlSetC(c,t.dataset.cxflc,+t.dataset.lv,t);} else if(t.dataset.cxmust!==undefined){const q=+t.dataset.cxmust, old=c.must[q]; c.must[q]=t.value; if(old) delete c.own[old]; c.must=c.must.filter(Boolean).concat(Array(CXMUSTN).fill("")).slice(0,CXMUSTN);} else if(t.dataset.cxown){const it=t.dataset.cxit; c.own[it]=c.own[it]||{}; c.own[it][t.dataset.cxown]=t.checked;} else return; CX.shareMsg=""; CX.shareUrl=""; render();});
 
 // ⓘ の吹き出し
