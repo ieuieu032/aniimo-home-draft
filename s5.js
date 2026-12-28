@@ -435,7 +435,7 @@ function render(){
   h+=`<h4 class="tsub">固定されない枠 <small>加工と畑・森の作業をするアニモ</small>${typeof IBH==="function"?IBH(`<span class="ibp">施設に固定しないアニモです。空いている時間に、加工と畑・森の作業をします。</span>`):""}</h4>`;
   if(highsErr) h+=`<p class="status err">計算の準備に失敗しました。ページを読み込み直してください。</p>`;
   else if(!HIGHS||(!lastResult&&!prevResult)) h+=`<p class="status">計算中…</p>`;
-  else if(lastResult&&!lastResult.ok) h+=`<p class="status err">${Array.isArray(lastResult.why)?`<b>${lastResult.why[0].map(f=>`<span>${esc(f)}</span>`).join('・')}</b><span>${esc(lastResult.why[1])}。</span>`:`<span>${esc(lastResult.why||'この条件では組めません')}。</span>`}<span>${state.sp&&state.spmax!=null?'虹色フォームの上限を増やすと組める場合があります。':''}${state.sp?(state.rbm==='own'?'除外を解除するか、持っている虹色フォームを増やしてください。':'除外を解除してください。'):/台数/.test(String(lastResult.why||''))?(state.nomatch?'その施設だけでも性格を合わせるか、「虹色フォームも使う」にチェックしてください。':'「虹色フォームも使う」にチェックしてください。'):'除外を解除するか、「虹色フォームも使う」にチェックしてください。'}</span></p>`;
+  else if(lastResult&&!lastResult.ok) h+=`<p class="status err">${Array.isArray(lastResult.why)?`<b>${lastResult.why[0].map(f=>`<span>${esc(f)}</span>`).join('<span>・</span>')}</b><span>${esc(lastResult.why[1])}。</span>`:`<span>${esc(lastResult.why||'この条件では組めません')}。</span>`}<span>${state.sp&&state.spmax!=null?'虹色フォームの上限を増やすと組める場合があります。':''}${state.sp?(state.rbm==='own'?'除外を解除するか、持っている虹色フォームを増やしてください。':'除外を解除してください。'):/台数/.test(String(lastResult.why||''))?(state.nomatch?'その施設だけでも性格を合わせるか、「虹色フォームも使う」にチェックしてください。':'「虹色フォームも使う」にチェックしてください。'):'除外を解除するか、「虹色フォームも使う」にチェックしてください。'}</span></p>`;
   else{
     const R=lastResult||prevResult, stale=!lastResult;
     if(stale) h+=`<p class="sumline" style="color:var(--muted)">計算し直しています…</p><div class="stale">`;
