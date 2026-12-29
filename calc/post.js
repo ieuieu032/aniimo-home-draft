@@ -185,6 +185,8 @@ function make(S) {
     if (!sw && !(lv < 15 && CUR && CUR.lo['鉱山'] !== undefined) && Math.abs(W + oldPW - oldW) > 1) throw new Error(`power W ${lv} ${W} ${oldPW} ${oldW}`);   // 11/24 切り替えありは先に1台ずつに分けるので、加工の電力は選び直す
     const pw = poleW !== undefined ? poleW : S.POLE[lv].w;
     let left = (lv >= 15 ? pole.n * pw / 1.2 : S.POLE[lv].n * S.POLE[lv].w / 1.2) - W;
+    if (sw) { const ws = k => 15 * ML(lv)[SH[o.proc[k].f]], key = k => o.proc[k].f + '|' + o.proc[k].items.map(i => i.r).sort().join(); let sum = keep.reduce((x, k) => x + ws(k), 0);
+      for (let i = keep.length - 1; i > 0 && sum > left + 1; i--) if (keep.some((k, j) => j < i && key(k) === key(keep[i]))) { sum -= ws(keep[i]); keep.splice(i, 1); } }
     const kept = keep.map(k => [k, 15 * ML(lv)[SH[o.proc[k].f]], 0.0]);
     for (const g of o.proc) for (const it of g.items) { delete it.e; delete it.lim; }
     left -= kept.reduce((a, x) => a + x[1], 0);
