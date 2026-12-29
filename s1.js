@@ -170,7 +170,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229f"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229g"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -279,7 +279,7 @@ function cxPanel(){
   // 11/23 ユーザー: ポールLv.5 は雷Lv4(虹色)の体数で選ぶ(雷Lv3 なら1本 85%=1,275W)  11/25 ユーザー: Lv はその他の条件へ、雷Lv4 の体数は虹色の欄へ
   h+=cxMoreUI(c,m); h+=cxpUI(c,m);
   if(m.proc.length||m.raw.length){ const dn=n=>CXDISP[n]||n, sel=c.must.filter(Boolean);
-    h+=`<fieldset class="cxset"><legend>必ず含める品物(5つまで)${IBH(`<span class="ibp">デイリーの注文で使う品物など、必ず作りたいものを選びます。</span><span class="ibp">それぞれ6時間で10個(1日40個)以上残る配置にします。</span>`)}</legend>`;
+    h+=`<fieldset class="cxset"><legend>必ず含める品物(5つまで)${IBH(`<span class="ibp">デイリーの注文で使う品物など、必ず作りたいものを選びます。</span><span class="ibp">それぞれ6時間で10個(1日40個)以上残る配置にします。</span><span class="ibp">素材を選んだときは、加工で使い切られることがあります。必要な分は先に取り出しておいてください。</span>`)}</legend>`;
     if(sel.length<CXMUSTN) h+=`<div class="cxfind"><input type="search" id="cx-find" placeholder="品物の名前で探す(例: いちご、せっけん)" aria-label="品物の名前で探す(例: いちご、せっけん)" autocomplete="off" enterkeyhint="search"><div id="cx-hits" class="cxhits"></div></div>`;   // 11/24 ユーザー: 品物を探すのが大変なので検索(表記ゆれも)
     for(let q=0;q<CXMUSTN;q++){ if(q>0&&!c.must[q-1]&&!c.must[q]) break; const cur=c.must[q], used=new Set(sel.filter(x=>x!==cur));
       h+=`<label class="cxrow">${q+1}. <select data-cxmust="${q}"><option value="">なし</option><optgroup label="加工品">${m.proc.filter(a=>!used.has(a[0])&&(cur===a[0]||cxProcOk(c,m,a))).map(a=>`<option value="${esc(a[0])}"${cur===a[0]?" selected":""}>${esc(dn(a[0]))}</option>`).join("")}</optgroup><optgroup label="素材">${m.raw.filter(n=>!used.has(n)).map(n=>`<option value="${esc(n)}"${cur===n?" selected":""}>${esc(dn(n))}</option>`).join("")}</optgroup></select>${cur?`<button type="button" class="cxclr" data-cxclr="${q}" aria-label="選択を外す" title="選択を外す">×</button>`:""}</label>`; }
@@ -505,7 +505,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229f")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229g")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -592,7 +592,7 @@ function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
 function cxRun(){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229f"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229g"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}

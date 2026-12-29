@@ -189,6 +189,9 @@ function apply(T, cond, allow) {
     }
     for (const ui of stops) { const k = V[ui][0].split(':')[1]; const us = subUse[k]; if (!us) continue;   // メインが材料kで止まって使い切るなら、サブはkを使わない
       const BIG = 1e4; R.push([us.concat([[ui, BIG]]), -Infinity, BIG]); }
+    if (cond.subSafe) for (const [k, us] of Object.entries(subUse)) for (const [i, c] of T.rows[T.bal_row[k]][0]) {   // 12/29 サブが使う材料を、余力のあるメインが先に取らないように
+      if (c >= 0 || !V[i][0].startsWith('作:')) continue; const o = V[i][0].slice(2), sh = T.ix['共:' + o], ac = T.ix['有:' + o]; if (sh === undefined || ac === undefined) continue;
+      for (const [si] of us) { const r = V[si][0].slice(3); if (r === o) continue; const bi = V.findIndex(v => v[0] === 'サ有:' + r); if (bi < 0) continue; if (cond.subSafe === 0.5) { V.push(['嫌:' + k + ':' + o + ':' + r, 0, 1, 0, -(cond.subPen || 5)]); R.push([[[ac, 1], [bi, 1], [sh, -1], [V.length - 1, -1]], -Infinity, 1]); } else { R.push([[[ac, 1], [bi, 1], [sh, -1]], -Infinity, 1]); const st = T.ix['止:' + k + ':' + o]; if (cond.subSafe === 2 && st !== undefined) R.push([[[ac, 1], [bi, 1], [st, 1]], -Infinity, 2]); } } }
   }
   for (const pre of (cond.noVarPrefix || [])) V.forEach(v => { if (v[0].startsWith(pre)) v[2] = 0; });   // 例: '森:高速レモン:'(高速レシピ・レモンを解放していない)
   for (const nm of (cond.noVar || [])) { const i = T.ix[nm]; if (i !== undefined) V[i][2] = 0; }   // 11/25 ツールパックで解放していないもの

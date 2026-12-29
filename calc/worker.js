@@ -1,12 +1,12 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=fc1229f', 'calc.js?v=fc1229f', 'gen.js?v=fc1229f', 'post.js?v=fc1229f', 'envlay.js?v=fc1229f', 'envneat.js?v=fc1229f');
-let H = null, S = null, GEN = null, POST = null; const TPL = {};
+importScripts('highs.js?v=fc1229g', 'simchk.js?v=fc1229g', 'calc.js?v=fc1229g', 'gen.js?v=fc1229g', 'post.js?v=fc1229g', 'envlay.js?v=fc1229g', 'envneat.js?v=fc1229g');
+let H = null, S = null, GEN = null, POST = null, SIM = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229f')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229g')).arrayBuffer();
     H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=fc1229f')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=fc1229g')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); SIM = AniimoSim.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1229f`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1229g`)).json(); return TPL[lv]; }
 // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした枠は、アニモより遅い → 鉱砂から引く分
 function oreCut(r) { const W = { '電遅:鉱山': 0.512, '電遅:鉱:粘土': 0.256, '電遅:鉱:岩石': 0.24 }; let c = 0; (r.names || []).forEach((n, k) => { if (W[n]) c += W[n] * r.x[k]; }); return c; }
 function pwSlow(r) { const o = {}; (r.names || []).forEach((n, k) => { const p = { '電遅:鉱山': '貝殻', '電遅:鉱:粘土': '粘土', '電遅:鉱:岩石': '岩石' }[n]; if (p) o[p] = Math.round(r.x[k]); }); return o; }
@@ -18,7 +18,7 @@ function toPage(T, r, lv, cond) {
   if (ms) for (const [r, c0] of Object.entries(T._c0 || {})) ms.sec[r] = 0.9 * 60 / c0;
   if (ms && r.names) r.names.forEach((nm, k) => { if (nm.startsWith('z:') && r.x[k] > 1.5) ms.z[nm.slice(2)] = Math.round(r.x[k]); if (nm.startsWith('サブ:') && r.x[k] * 1440 >= 0.5) ms.sub[nm.slice(3)] = r.x[k] * 1440; });
   const human = []; if (cond.human > 0 && r.names) r.names.forEach((nm, k) => { if (nm.startsWith('人:') && r.x[k] * 24 >= 0.05) human.push([nm.slice(2), Math.round(r.x[k] * 24 * 10) / 10]); });   // 11/26 プレイヤーの放置作業(レシピ, 1日の時間)
-  const page = POST.page(GEN.config(xs, { coin: r.coin, occ: r.occ }, lv, Object.assign(cond.fl ? { mx, fl: cond.fl, poleW: cond.pole_w } : {}, { hum: human.map(h => h[0]), oreCut: oreCut(r), pwSlow: pwSlow(r) })), lv, { fl: cond.fl, poles: cond.poles, ms, poleW: cond.pole_w, poleLv: cond.poleLv, poleL4: cond.poleL4, sw, swMax: cond.swMax, must: (cond.must || []).map(m => m.item) });
+  const page = POST.page(GEN.config(xs, { coin: r.coin, occ: r.occ }, lv, Object.assign(cond.fl ? { mx, fl: cond.fl, poleW: cond.pole_w } : {}, { hum: human.map(h => h[0]), oreCut: oreCut(r), pwSlow: pwSlow(r) })), lv, { fl: cond.fl, poles: cond.poles, ms, poleW: cond.pole_w, poleLv: cond.poleLv, poleL4: cond.poleL4, noPwF: cond.noPwF, sw, swMax: cond.swMax, must: (cond.must || []).map(m => m.item) });
   page.human = human;
   if (r.lbCut) page.lbCut = r.lbCut;   // 11/27 必ず含める品物のために木材・鉱砂の下限を下げた割合(%)
   // 11/27 ユーザー: 放置作業をどこでするか分かるように、表の井戸・鉱山の行に印(電力モードの台では人は作業できない)
@@ -87,7 +87,7 @@ function foodLost(o) {
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229f')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1229g')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
       // 12/3 決まった形で組み立てる(設備を一列・格子に、物は設備のまわりの格子に)。入らなければ今までの探し方
       const o = e.data.opt || {}; let r = ENVNEAT.solveNeat(H, e.data.devs, e.data.groups, { maxMs: o.maxMs || 20000, alt: o.alt || 0 });
       if (!r) r = ENVLAY.compose(H, e.data.devs, e.data.groups, { maxMs: 20000 });   // 12/23 重なる2台の位置を全部試す
@@ -145,8 +145,15 @@ onmessage = async (e) => {
       const f2 = AniimoCalc.calc(T, cond, H, { onPhase: PH }); if (!f2) break; full = f2; anyTL = anyTL || !!f2.tl; o = toPage(T, full, lv, cond);
     }
     if (cond.ms && cond.msOwn) for (const g of o.proc) g.items = g.items.filter(i => !(i.sub && !i.own));   // 念のため(外しきれなかったサブは出さない)
+    if (cond.foodSafe && foodLost(o) > 0.22) {   // 食料に回す品物を使う台が電力モードで速くなり、余力ができていることがある → アニモの台に
+      const fn = FN(o.foodN), fs = [...new Set(o.proc.filter(g => g.pw && !g.lvup && g.items.some(i => Object.keys(S.INS[i.r] || {}).some(k => FN(k) === fn))).map(g => g.f))];
+      if (fs.length) { cond.noPwF = fs; const o2 = toPage(T, full, lv, cond); if (foodLost(o2) < foodLost(o)) o = o2; } }
     const FIN = { id, type: 'final', o, solves: full.solves, ms: Date.now() - t0 + (FB ? FB.ms : 0), tl: anyTL };
-    if (COND0 && foodLost(o) > 0.22) return onmessage({ data: { id, lv, cond: Object.assign(JSON.parse(COND0), { foodSafe: true }), fb: FIN } });   // 解き直しても組めないときは、いまの答えを出す
-    postMessage(FB && foodLost(o) > 0.22 && FB.o.coin > o.coin ? FB : FIN);   // 12/1 tl: 時間の上限で打ち切った
+    if (COND0 && foodLost(o) > 0.22) return onmessage({ data: { id, lv, cond: Object.assign(JSON.parse(COND0), { foodSafe: true }), fb: FIN, c0: COND0 } });   // 解き直しても組めないときは、いまの答えを出す
+    const SS = e.data.ss, bad = (x, v) => v && (v.coin < x.o.coin * 0.98 || v.food > 0.3), again = (x, v, c1, st) => onmessage({ data: { id, lv, cond: Object.assign(JSON.parse(c1), { subSafe: st, subPen: x.o.coin * 0.002 }), fb: x, ss: { v, c1, st } } });
+    if (SS) { const v = SIM(lv, o, cond.must), up = v && v.v > SS.v.v, x = Object.assign({}, up ? FIN : FB, { ms: FIN.ms }), w = up ? v : SS.v, nx = { 0.5: 1, 1: 2 }[SS.st]; if (nx && bad(x, w) && (cond.noLimit || x.ms < 150000)) return again(x, w, SS.c1, nx); postMessage(x); return; }   // 取り合いを少し嫌う(0.5)→ しない(1)→ 材料待ちもしない(2)の順に、試算が表どおりになるまで
+    const ANS = FB && foodLost(o) > 0.22 && FB.o.coin > o.coin ? FB : FIN;
+    if (cond.ms && !cond.sw && !cond.msOwn) { const v = SIM(lv, ANS.o, cond.must); if (bad(ANS, v)) return again(ANS, v, JSON.stringify(Object.assign(JSON.parse(e.data.c0 || COND0), ANS === FIN && cond.foodSafe ? { foodSafe: true } : {})), 0.5); }
+    postMessage(ANS);   // 12/1 tl: 時間の上限で打ち切った
   } catch (err) { postMessage({ id, type: 'error', err: String(err && err.message || err) }); }
 };

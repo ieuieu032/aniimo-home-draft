@@ -422,7 +422,7 @@ function make(S) {
   function page1(c, lv, opt, noPw, noSp) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
-    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, noPw);
+    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, opt.noPwF ? new Set([...(noPw || []), ...opt.noPwF]) : noPw);
     if (opt.sw) { const by = {}; for (const g of o.proc) if (!g.lvup) for (const it of g.items) (by[it.r] = by[it.r] || []).push([g, it]);
       for (const [r, l] of Object.entries(by)) { if (l.length < 2 || l.every(q => q[0].pw) || !l.some(q => q[0].pw)) continue;
         const tot = l.reduce((a, q) => a + q[1].d, 0), w = l.map(([g, it]) => (it.pct || 100) * (g.pw ? 1 / pwT(r, 1) : 0.9 / anT(r, 1))), sw = w.reduce((a, b) => a + b, 0);
