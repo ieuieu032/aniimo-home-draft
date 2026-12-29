@@ -395,7 +395,7 @@ function calc0(T, cond, H, opt) {
   if (cond.ms && cond.msGroups && !cond.sw) {   // 11/25 メイン＋サブ: 先に切り替えなしで解いて(施設を減らすところまで)、その施設の数のままサブを足して解き直す(まとめて解くと遅い)
     const t0 = Date.now(), c0 = Object.assign({}, cond, { ms: false, msGroups: undefined });
     // 12/1 ユーザー: 「使い切りOKのサブだけ」の絞り込みでは外すのはサブ(土台の問題にない変数)だけなので、同じ土台の結果を使い回す(答えは同じ)
-    const bk = JSON.stringify([T.lv, !!opt.quick, Object.assign({}, c0, { noVarPrefix: (c0.noVarPrefix || []).filter(x => !x.startsWith('サブ:')), msOwn: undefined })]);
+    const bk = JSON.stringify([T.lv, !!opt.quick, Object.assign({}, c0, { noVarPrefix: (c0.noVarPrefix || []).filter(x => !x.startsWith('サブ:')), msOwn: undefined, subSafe: undefined, subPen: undefined })]);
     const on = opt.onStep; let base;
     if (BASEC.has(bk)) { const c = BASEC.get(bk); if (c.tl) TL = true; base = Object.assign({}, c.r); if (on) on(base.solves, base, 0.85); }
     else { const tl0 = TL; TL = false; base = calc0(T, c0, H, Object.assign({}, opt, { onStep: on ? (n, r, p) => on(n, r, p * 0.85) : undefined })); const tlb = TL; TL = tl0 || tlb;
