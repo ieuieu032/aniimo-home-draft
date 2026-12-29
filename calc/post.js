@@ -424,11 +424,13 @@ function make(S) {
   function page1(c, lv, opt, noPw, noSp) {
     const o = conv(clone(c));
     // 11/24 ユーザー: 切り替えありは、先に1台ずつに分けてから電力モードの台を選ぶ(まとめたままだと、時間の割合が出ない・台数より多く並ぶ)
-    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, opt.noPwF ? new Set([...(noPw || []), ...opt.noPwF]) : noPw);
+    levels(lv, o); tidy(o); lvup(lv, o, !!(opt.sw || opt.ms)); const TOT = {}; if (opt.sw) for (const g of o.proc) if (!g.lvup) for (const i of g.items) TOT[i.r] = (TOT[i.r] || 0) + i.d; if (opt.sw) swUnits(lv, o, opt.sw, opt.swMax, noSp); power(lv, o, opt.poleW, opt.poleLv, opt.poleL4, !!opt.sw, opt.noPwF ? new Set([...(noPw || []), ...opt.noPwF]) : noPw);
     if (opt.sw) { const by = {}; for (const g of o.proc) if (!g.lvup) for (const it of g.items) (by[it.r] = by[it.r] || []).push([g, it]);
       for (const [r, l] of Object.entries(by)) { if (l.length < 2 || l.every(q => q[0].pw) || !l.some(q => q[0].pw)) continue;
         const tot = l.reduce((a, q) => a + q[1].d, 0), w = l.map(([g, it]) => (it.pct || 100) * (g.pw ? 1 / pwT(r, 1) : 0.9 / anT(r, 1))), sw = w.reduce((a, b) => a + b, 0);
         l.forEach(([g, it], k) => { it.d = Math.max(1, Math.round(tot * w[k] / sw)); if (!g.pw && it.pct) it.pct = Math.max(1, Math.round(anT(r, it.d) / 0.9 * 100)); }); }
+      const ld0 = g => g.items.reduce((a, i) => a + (g.pw ? pwT(i.r, i.d) : anT(i.r, i.d) / 0.9), 0);
+      for (const [r, l] of Object.entries(by)) { const lack = Math.round((TOT[r] || 0) - l.reduce((a, q) => a + q[1].d, 0)); if (lack < 1 || lack > TOT[r] * 0.1) continue; const [g, it] = l.slice().sort((p, q) => ld0(p[0]) - ld0(q[0]))[0]; it.d += lack; if (!g.pw && it.pct) it.pct = Math.max(1, Math.round(anT(r, it.d) / 0.9 * 100)); }
       const ld = g => g.items.reduce((a, i) => a + (g.pw ? pwT(i.r, i.d) : anT(i.r, i.d) / 0.9), 0);
       for (const l of Object.values(by)) for (const [g, it] of l) { if (g.pw) continue; let ov = ld(g) - 1; if (ov < 0.003) continue;
         for (const [h, jt] of l) { if (!h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov * 0.9 / anT(it.r, 1)), Math.floor(room / pwT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 1; if (it.pct) it.pct = Math.max(1, Math.round(anT(it.r, it.d) / 0.9 * 100)); } } }
