@@ -58,7 +58,7 @@ function urlLv(){ try{ const u=new URL(location.href); if(u.searchParams.get("lv
 (function(){ try{ const b=document.querySelector("#hist li b"); if(!b) return; const dt=b.textContent.trim(); if(!/^\d{4}\/\d{2}\/\d{2}$/.test(dt)) return; document.querySelectorAll("header .meta, #hist summary").forEach(el=>{ const w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT); let n; while((n=w.nextNode())) if(/最終更新:\d{4}\/\d{2}\/\d{2}/.test(n.data)) n.data=n.data.replace(/最終更新:\d{4}\/\d{2}\/\d{2}/,"最終更新:"+dt); }); }catch(e){} })();
 // 12/14 言語選択の読み上げ名をその言語で
 (function(){ const N={ja:"言語",en:"Language",es:"Idioma",ko:"언어","zh-CN":"语言","zh-TW":"語言"}; const f=()=>{ const el=document.getElementById("lang-sel"); if(!el) return; const l=document.documentElement.lang||"ja"; el.setAttribute("aria-label",N[l]||N[l.split("-")[0]]||"Language"); }; f(); try{ new MutationObserver(f).observe(document.documentElement,{attributes:true,attributeFilter:["lang"]}); }catch(e){} })();
-const D0=Object.assign({},D); function applyNF(){const S=state.nf?DN:D0; for(const k in S) D[k]=S[k];}  if(!(state.nfAt>=new Date(2026,11,10,10).getTime())) state.nf=false;   /* 12/3 ユーザー: イベント終了の自動切り替えはしない(終わったらユーザーの指示で切り替える) */   /* 10/30 イベント期間中はイベント対応から(10/29 10:00 以降にボタンで選んだ場合はそれを優先) */ applyNF();
+const D0=Object.assign({},D); function applyNF(){const S=state.nf?DN:D0; for(const k in S) D[k]=+k<10&&D0[k]?D0[k]:S[k];}  if(!(state.nfAt>=new Date(2026,11,10,10).getTime())) state.nf=false;   /* 12/3 ユーザー: イベント終了の自動切り替えはしない(終わったらユーザーの指示で切り替える) */   /* 10/30 イベント期間中はイベント対応から(10/29 10:00 以降にボタンで選んだ場合はそれを優先) */ applyNF();
 const DLBTN=["効率重視","デイリー納品対応"];
 const DMODES=[["A","先取りで集める"],["B","森以外を集め直す"],["C","森も集め直す"]], DMN=()=>(DMODES.find(m=>m[0]===(state.dm||"A"))||DMODES[0])[1];
 const DMTXT={A:"先のLvで使う素材も、作っても木材が減らない最初のLvでまとめて集めておく、いちばん効率のよい配置です。Lv.9からこの配置を続けていれば、前のLvで集めた素材を作り直さずに済みます。",
@@ -172,7 +172,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230k"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230l"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -524,7 +524,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230k")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230l")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -614,7 +614,7 @@ function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===c
 function cxRender(){ if(state.cx) render(); }   // おすすめの配置を見ている間は描き直さない(戻ったときに結果が出る)
 function cxRun(tol){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(), t0=tol===1?CX.t0:0; if(t0) cond.tol=true; CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230k"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230l"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return; CX.idle=0; const render=cxRender;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -794,7 +794,7 @@ ${(d.made.some(x=>x.note)||d.stock.length)?`<p class="foot" style="margin:4px 0 
     h+=`<ul class="notes">${DL?`<li>加工品${X.rawsell&&X.rawsell.length?`と${X.rawsell.map(x=>`<span class="nm">${esc(x)}</span>`).join("・")}`:""}は、加工・納品・食料箱に使う分以外を売ります。</li>`:""}${X.proc.some(g=>g.items.some(it=>it.keep))?`<li>「納品分を残す」は、貯めておいた納品用の素材(${[...new Set(X.proc.flatMap(g=>g.items.flatMap(it=>it.keep||[])))].map(x=>`<span class="nm">${esc(x)}</span>`).join("・")})を使う加工品です。加工施設は倉庫の在庫を自動で使うので、貯めた素材は手持ちに入れておきましょう。</li>`:""}${X.keep&&X.keep.length?`<li>${X.keep.map(x=>`<span class="nm">${esc(x)}</span>`).join("・")}は、加工に使う分以外を売らずに貯めておきます(デイリー納品用)。</li>`:""}</ul></section>${sellBlock(X)}`;
   }
   {const sel=[`Lv.${state.lv}`].concat(!state.nf&&(+state.lv>=10)?["イベント対応"]:[]).concat(EV?[L["ev"+EV].tag]:[]).concat(RBV?[L1[RBV].tag]:[]).concat(G2?[L.alt2.tag]:[]).concat(MSO?["時々切り替える"]:[]).join("・");
-    h+=`<section class="area" id="team"><h3>アニモ編成</h3><p class="foot" style="margin:-2px 0 8px">この配置で施設に置いたままにするアニモ(固定枠)と、加工に必要な能力を、持っているアニモから組み合わせて出します。持っていないアニモは「持っていない」で外せます。</p><p class="foot" style="margin:-4px 0 8px">アニモの名前を押すと、入手方法が出ます。</p>${state.cx&&Object.values(((typeof CX!=="undefined"&&CX.cond&&CX.cond[state.lv])||{}).rb||{}).some(v=>+v>0)?`<p class="foot" style="margin:-4px 0 8px">「自分の条件で計算」の配置では、虹色フォームは条件で選んだ数だけ使います。固定枠に置いた残りを、固定されない枠に回します。</p>`:""}<div id="tm-view">${typeof TMHTML==="function"?TMHTML():""}</div><details class="tool-hist more" id="tm-premise">
+    h+=`<section class="area" id="team"><h3>アニモ編成</h3><p class="foot" style="margin:-2px 0 8px">この配置で施設に置いたままにするアニモ(固定枠)と、加工に必要な能力を、持っているアニモから組み合わせて出します。持っていないアニモは「持っていない」で外せます。</p><p class="foot" style="margin:-4px 0 8px">アニモの名前を押すと、入手方法が出ます。</p>${state.cx&&Object.values(((typeof CX!=="undefined"&&CX.cond&&CX.cond[state.lv])||{}).rb||{}).some(v=>+v>0)?`<p class="foot" style="margin:-4px 0 8px">「自分の条件で計算」の配置では、条件に欄がある虹色フォームは、選んだ数だけ使います。固定枠に置いた残りを、固定されない枠に回します。</p>`:""}<div id="tm-view">${typeof TMHTML==="function"?TMHTML():""}</div><details class="tool-hist more" id="tm-premise">
     <summary>アニモ編成の計算の前提</summary>
     <ul class="notes">
       <li>アニモ1体の1日の時間を、次の割合で加工・運搬に割り振って計算しています。ほかの作業に呼ばれやすいアニモほど、加工に使える時間を少なくしています。
