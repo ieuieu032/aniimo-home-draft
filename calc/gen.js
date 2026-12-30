@@ -205,7 +205,8 @@ function make(S) {
       else if (f in S.RB_FULL) {   // 11/27 持っている数で一部だけ虹色のこともある → レシピごとの虹の台数(同じレシピの行が続くときは前から)
         const p = r.p || '', sel = f === '潮の砂城' ? (kk => p.includes('真珠') === kk.includes('真珠') && p.includes('ソフト') === kk.includes('ソフト')) : f === '星降るハンモック' ? (kk => p.includes('傘') === kk.includes('傘'))
           : f === 'わたぐも草ベッド' ? (kk => p.includes('花びら') ? kk.includes('花びら') : p.includes('高速') ? kk.includes(':高速') : kk === '虹:わたぐも') : (() => true);
-        let tot = 0; for (const [kk, v] of xs) if (kk.startsWith(S.RB_FULL[f]) && sel(kk)) tot += v;
+        const two = f === '潮の砂城' ? (p.includes('ソフト') ? false : p.includes('真珠') ? lv >= S.PEARL_FAST_LV : lv >= 8) : f === '花舞風車' ? lv >= 19 : false, low = kk => /:(低|旧)$/.test(kk);
+        let tot = 0; for (const [kk, v] of xs) if (kk.startsWith(S.RB_FULL[f]) && sel(kk) && (!two || p.includes('高速') !== low(kk))) tot += v;
         const key = f + '|' + p, used = rbUsed[key] || 0; k = Math.max(0, Math.min(r.n, pyround(tot) - used)); rbUsed[key] = used + k; }
       else if (f === 'パチパチ発電ポール' && lv >= 20) k = r.n;
       if (k) r.rb = k; }
