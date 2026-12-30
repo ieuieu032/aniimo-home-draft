@@ -62,7 +62,7 @@ function apply(root){ if(LANG==="ja") return; busy=true; try{walk(root); esLv(ro
 let WANT="";
 function setLang(l,first){
   if(!HAS.has(l)) l="ja";
-  WANT=l; if(l!=="ja"&&!DICT[l]&&!first){ const x=document.createElement("script"); x.src=DSRC(l); x.onload=()=>{ if(WANT===l) setLang(l); }; x.onerror=()=>{ x.remove(); if(WANT!==l) return; const q=document.getElementById("lang-sel"); if(q){ q.value=LANG; q.dispatchEvent(new Event("change")); } }; document.head.appendChild(x); return; }
+  WANT=l; if(l!=="ja"&&!DICT[l]&&!first){ const x=document.createElement("script"); x.src=DSRC(l); const ng=()=>{ x.remove(); if(WANT!==l) return; const q=document.getElementById("lang-sel"); if(q){ q.value=LANG==="ja"||DICT[LANG]?LANG:"ja"; q.dispatchEvent(new Event("change")); } }; x.onload=()=>{ if(!DICT[l]) return ng(); if(WANT===l) setLang(l); }; x.onerror=ng; document.head.appendChild(x); return; }
   try{ const u=new URL(location.href); if(u.searchParams.has("lang")&&u.searchParams.get("lang")!==l){ u.searchParams.set("lang",l); history.replaceState(null,"",u); } }catch(e){}
   busy=true; restore(document.body); if(document.title.__ja){} busy=false; if(obs) obs.takeRecords();
   LANG=l; TR.clear(); try{localStorage.setItem(STORE,l);}catch(e){}
@@ -79,7 +79,7 @@ window.i18nInit=function(){
   if(sel){sel.innerHTML=LANGS.filter(x=>x[0]==="ja"||HAS.has(x[0])).map(x=>`<option value="${x[0]}">${x[1]}</option>`).join(""); sel.value=LANG; sel.addEventListener("change",()=>{ setLang(sel.value); try{ if(window.AROOT&&/^https?:/.test(location.protocol)){ const u=new URL(({en:"en/",es:"es/",ko:"ko/","zh-CN":"zh-cn/","zh-TW":"zh-tw/"})[sel.value]||"",window.AROOT); const q=new URLSearchParams(location.search); q.delete("lang"); u.search=q.toString(); u.hash=location.hash; history.replaceState(null,"",u); } }catch(e){} });}
   obs=new MutationObserver(recs=>{ if(busy||LANG==="ja") return; const set=new Set(); for(const r of recs){ if(r.type==="characterData") set.add(r.target); else r.addedNodes.forEach(n=>set.add(n)); } busy=true; try{set.forEach(n=>{if(n.isConnected){ walk(n); esLv(n); }});}finally{busy=false;} obs.takeRecords(); });
   obs.observe(document.body,{childList:true,subtree:true,characterData:true});
-  setLang(LANG,true);
+  setLang(LANG,LANG==="ja"||!!DICT[LANG]);
 };
 if(LANG!=="ja") document.write('<script src="'+DSRC(LANG)+'"><\/script>');
 })();
