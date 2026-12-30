@@ -1,17 +1,19 @@
 // 11/22 早見表「自分の条件で計算」の裏の計算(Web Worker)。highs.js・calc.js・gen.js・post.js と tpl/ を同じフォルダから読む
-importScripts('highs.js?v=fc1230j', 'simchk.js?v=fc1230j', 'calc.js?v=fc1230j', 'gen.js?v=fc1230j', 'post.js?v=fc1230j', 'envlay.js?v=fc1230j', 'envneat.js?v=fc1230j');
+importScripts('highs.js?v=fc1230k', 'simchk.js?v=fc1230k', 'calc.js?v=fc1230k', 'gen.js?v=fc1230k', 'post.js?v=fc1230k', 'envlay.js?v=fc1230k', 'envneat.js?v=fc1230k');
 let H = null, S = null, GEN = null, POST = null, SIM = null; const TPL = {};
 async function ready() {
-  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230j')).arrayBuffer();
+  if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230k')).arrayBuffer();
     H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
-  if (!S) { S = await (await fetch('tpl/static.json?v=fc1230j')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); SIM = AniimoSim.make(S); }
+  if (!S) { S = await (await fetch('tpl/static.json?v=fc1230k')).json(); GEN = AniimoGen.make(S); POST = AniimoPost.make(S); SIM = AniimoSim.make(S); }
 }
-async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1230j`)).json(); return TPL[lv]; }
+async function tpl(lv) { if (!TPL[lv]) TPL[lv] = await (await fetch(`tpl/lv${lv}.json?v=fc1230k`)).json(); return TPL[lv]; }
 // 12/25 Lv.12〜14 で推奨Lvの低い鉱石を電力モードにした枠は、アニモより遅い → 鉱砂から引く分
 function oreCut(r) { const W = { '電遅:鉱山': 0.512, '電遅:鉱:粘土': 0.256, '電遅:鉱:岩石': 0.24 }; let c = 0; (r.names || []).forEach((n, k) => { if (W[n]) c += W[n] * r.x[k]; }); return c; }
 function pwSlow(r) { const o = {}; (r.names || []).forEach((n, k) => { const p = { '電遅:鉱山': '貝殻', '電遅:鉱:粘土': '粘土', '電遅:鉱:岩石': '岩石' }[n]; if (p) o[p] = Math.round(r.x[k]); }); return o; }
 function toPage(T, r, lv, cond) {
   const xs = []; T.vars.forEach((v, k) => { if (Math.abs(r.x[k]) > 1e-6) xs.push([v[0], r.x[k]]); });
+  const rawM = (cond.must || []).map(m => m.item).filter(i => !(i in S.INS)), mset = new Set((cond.must || []).map(m => m.item));
+  if (rawM.length) for (const q of xs) { const m = q[0].match(/^(?:作|サブ):(.+)$/); if (!m || mset.has(m[1]) || !rawM.some(i => (S.INS[m[1]] || {})[i])) continue; const d = Math.floor(q[1] * 1440 + 1e-4); if (d >= 1) q[1] = (d + 1e-5) / 1440; }
   const sw = cond.sw ? Object.fromEntries(xs.filter(([k]) => k.startsWith('z:')).map(([k, v]) => [k.slice(2), v])) : null;
   const mx = {}; if (cond.fl) for (const [f, ls] of Object.entries(cond.fl)) mx[f] = Math.max(0, ...ls);   // 11/25 施設Lvの条件
   const ms = cond.ms ? { sub: {}, sec: {}, z: {} } : null;   // サブの量(1日の個数)と、アニモの台の1個あたりの秒(全速)
@@ -87,7 +89,7 @@ function foodLost(o) {
 onmessage = async (e) => {
   if (e.data && e.data.type === 'rate') return rates(e);
   if (e.data && e.data.type === 'envlay') {   // 11/29 ヒーター・クーラーの置き方の例
-    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230j')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
+    try { if (!H) { const bin = await (await fetch('highs.wasm?v=fc1230k')).arrayBuffer(); H = await new Promise((ok, ng) => { Module({ instantiateWasm: (info, receive) => { WebAssembly.instantiate(bin, info).then(r => receive(r.instance), ng); return {}; } }).then(ok, ng); }); }
       // 12/3 決まった形で組み立てる(設備を一列・格子に、物は設備のまわりの格子に)。入らなければ今までの探し方
       const o = e.data.opt || {}; let r = ENVNEAT.solveNeat(H, e.data.devs, e.data.groups, { maxMs: o.maxMs || 20000, alt: o.alt || 0 });
       if (!r) r = ENVLAY.compose(H, e.data.devs, e.data.groups, { maxMs: 20000 });   // 12/23 重なる2台の位置を全部試す
