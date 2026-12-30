@@ -357,7 +357,7 @@ function solveOnce(T, H, cond, allow, mode, ptMin, coinMin) {
   if (ptMin !== null && ptMin !== undefined && Object.keys(T.pts).length) extra.push([Object.entries(T.pts).map(([i, c]) => [+i, c]), ptMin, Infinity]);
   if (coinMin !== undefined && coinMin !== null) extra.push([Object.entries(T.coin).map(([i, c]) => [+i, c]), coinMin, Infinity]);
   // 12/1 ユーザー: 「計算時間の上限を伸ばす」にチェックがあれば上限なし(正確に最大まで)
-  const r = H.solve(toLP(M, obj, extra, cond.relax), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: cond.gap || 1e-7, time_limit: cond.tlim || 60 });   // 12/2 gap・tlim: 買う順番の見積もり用
+  const r = H.solve(toLP(M, obj, extra, cond.relax), cond.noLimit ? { mip_rel_gap: 1e-7 } : { mip_rel_gap: cond.gap || 1e-7, time_limit: cond.tlim || 60, ...(cond.tol ? { mip_feasibility_tolerance: 1e-7 } : {}) });   // 12/2 gap・tlim: 買う順番の見積もり用
   if (r.Status === 'Time limit reached') TL = true;
   if (r.Status !== 'Optimal' && r.Status !== 'Time limit reached') return null;
   if (r.Status !== 'Optimal' && (r.ObjectiveValue === null || !isFinite(r.ObjectiveValue))) return null;   // 1つも見つからないまま打ち切り

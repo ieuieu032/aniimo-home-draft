@@ -172,7 +172,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229r"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229t"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -507,7 +507,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229r")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229t")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -592,18 +592,18 @@ document.getElementById("view").addEventListener("click",e=>{ if(e.target.id==="
 
 function cxEv(c){ return (c.evA!==undefined&&c.evB!==undefined)?[+c.evA,+c.evB]:[Math.ceil((+c.slots||0)/2),Math.floor((+c.slots||0)/2)]; }   // 12/3 [ちびショウガ(畑), スノーパイン(森)]
 function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===cxKey()&&!(CX.res.tl&&CXLONG()&&!CX.res.long)); }   // 12/11 保存した結果を表示したときは計算し直せる   // 12/3 同じ条件の結果が出ている
-function cxRun(){
-  const lv=state.lv, key=cxKey(), cond=cxMakeCond(); CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229r"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
-    CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return;
+function cxRun(tol){
+  const lv=state.lv, key=cxKey(), cond=cxMakeCond(), t0=tol===1?CX.t0:0; if(t0) cond.tol=true; CX.runLong=!!cond.noLimit;
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1229t"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+    CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return; CX.idle=0;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
       if(d.type==="step"){if(CX.envchk){CX.envchk=false; render();} CX.n=d.n; if(d.p!==undefined) CX.p=Math.max(CX.p||0,d.p); CX.lastT=Date.now(); cxTick(); return;}
       if(d.type==="final"){cxGA(d.tl?"完了(時間の上限)":"完了"); cxFreeW(); try{ d.o=JSON.parse(JSON.stringify(d.o).split("森\uFF08植林地\uFF09").join("森(植林地)")); }catch(e){} if(CX.std&&CX.std.coin>d.o.coin+0.05){ d.o=CX.std; } CX.res={key:CX.key,o:d.o,final:true,tl:!!d.tl,long:!!CX.runLong}; CX.busy=false; clearInterval(CX.tm); CX.msg=`計算が終わりました(${((Date.now()-CX.t0)/1000).toFixed(1)}秒)。`; render(); return;}
       cxGA(d.type==="none"?"組めない":"エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.tl)?"計算時間の上限までに、配置が見つかりませんでした。「最大まで正確に計算する」にチェックを入れて計算し直してください。":(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?cxNone(d.why||[]):/fetch|load|network|JSON|token|wasm|WebAssembly|magic/i.test(d.err)?"計算できませんでした(計算の部品を読み込めません)。":"計算できませんでした: "+d.err; render();};
     CX.w.onerror=e=>{cxGA("エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
-  CX.std=cxStd(lv,cxCond()); CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.t0=Date.now(); CX.n=0; CX.p=0; CX.lastT=Date.now(); CX.pShow=0; CX.envT0=0; CX.phase=""; clearInterval(CX.tm);
-  CX.tm=setInterval(()=>{cxTick();},1000); render();
+  CX.std=cxStd(lv,cxCond()); CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.idle=0; CX.t0=t0||Date.now(); CX.n=0; CX.p=0; CX.lastT=Date.now(); CX.pShow=0; CX.envT0=0; CX.phase=""; clearInterval(CX.tm);
+  CX.tm=setInterval(()=>{ if(!CX.runLong&&++CX.idle>=180){ cxFreeW(); clearInterval(CX.tm); if(!t0){ cxRun(1); return; } cxGA("組めない"); CX.busy=false; CX.msg="計算時間の上限までに、配置が見つかりませんでした。条件を変えてください。"; render(); return; } cxTick(); },1000); render();
   CX.w.postMessage({id:CX.id, lv:+lv, cond});
 }
 function cxLampN(c,m){ const d=(m.dev||[]).find(x=>x[0]==="lamp"), v=(c.dev||{}).lamp; return v===undefined?(d?d[2]:0):+v; }

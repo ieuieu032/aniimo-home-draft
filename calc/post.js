@@ -433,7 +433,9 @@ function make(S) {
       for (const [r, l] of Object.entries(by)) { const lack = Math.round((TOT[r] || 0) - l.reduce((a, q) => a + q[1].d, 0)); if (lack < 1 || lack > TOT[r] * 0.1) continue; const [g, it] = l.slice().sort((p, q) => ld0(p[0]) - ld0(q[0]))[0]; it.d += lack; if (!g.pw && it.pct) it.pct = Math.max(1, Math.round(anT(r, it.d) / 0.9 * 100)); }
       const ld = g => g.items.reduce((a, i) => a + (g.pw ? pwT(i.r, i.d) : anT(i.r, i.d) / 0.9), 0);
       for (const l of Object.values(by)) for (const [g, it] of l) { if (g.pw) continue; let ov = ld(g) - 1; if (ov < 0.003) continue;
-        for (const [h, jt] of l) { if (!h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov * 0.9 / anT(it.r, 1)), Math.floor(room / pwT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 1; if (it.pct) it.pct = Math.max(1, Math.round(anT(it.r, it.d) / 0.9 * 100)); } } }
+        for (const [h, jt] of l) { if (!h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov * 0.9 / anT(it.r, 1)), Math.floor(room / pwT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 1; if (it.pct) it.pct = Math.max(1, Math.round(anT(it.r, it.d) / 0.9 * 100)); } }
+      for (const l of Object.values(by)) for (const [g, it] of l) { if (!g.pw) continue; let ov = ld(g) - 0.995; if (ov < 0.007) continue;
+        for (const [h, jt] of l) { if (h.pw || ov <= 0) continue; const room = 0.97 - ld(h); if (room <= 0) continue; const dn = Math.min(Math.ceil(ov / pwT(it.r, 1)), Math.floor(room * 0.9 / anT(it.r, 1)), it.d - 1); if (dn <= 0) continue; it.d -= dn; jt.d += dn; ov = ld(g) - 0.995; if (jt.pct) jt.pct = Math.max(1, Math.round(anT(jt.r, jt.d) / 0.9 * 100)); } } }
     if (!opt.ms && !opt.sw) splitOver(lv, o);
     if (opt.sw && !noSp) {   // 分けた台が全部電力モードになり、電力モードなら1台で足りるとき → 分けずに組み直す
       const by = {}; for (const g of o.proc) if (!g.lvup && g.items.length === 1) (by[g.items[0].r] = by[g.items[0].r] || []).push(g);
