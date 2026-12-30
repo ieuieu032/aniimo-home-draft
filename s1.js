@@ -172,7 +172,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230g"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230i"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -440,7 +440,8 @@ async function run(o) {
   const finish = async plan => {
   // 表示用にまとめる: 続けて同じ施設を買う・上げるところを1行に(行の中は「Lv.a→a+1 ×n」を並べる)
   const left = o.allMax ? {} : Object.assign({}, mustN), isMust = plan.map(() => 0), del = Object.assign({}, nDel);
-  for (let j = plan.length - 1; j >= 0; j--) { const key = plan[j][0] + ':' + plan[j][1]; if (left[key] > 0) { left[key]--; if (del[key] > 0) { del[key]--; isMust[j] = 1; } else isMust[j] = 2; } }   // 1=納品用 2=Lvアップに必要
+  for (let j = plan.length - 1; j >= 0; j--) { const key = plan[j][0] + ':' + plan[j][1]; if (left[key] > 0) { left[key]--; if (del[key] > 0) { del[key]--; isMust[j] = 1; } else isMust[j] = 2; } }
+  if (!o.allMax) { const st = JSON.parse(JSON.stringify(S)); plan.forEach(([id, L], j) => { const f = byId[id].f, a = st[f]; if ((o.place || []).some(([x, n, t]) => x === f && L + 1 <= t && a.filter(v => v > L).length < n)) isMust[j] = 2; a[a.indexOf(L)] = L + 1; }); }   // 1=納品用 2=Lvアップに必要
   const steps = []; plan.forEach(([id, L], j) => { const g = byId[id], last = steps[steps.length - 1];
     if (last && last.f === g.f) { const pt = last.parts.find(x => x.L === L); if (pt) { pt.n++; pt.must = Math.max(pt.must, isMust[j]); } else last.parts.push({ L, n: 1, must: isMust[j] }); last.n++; last.cost += price(g.f, L); last.units.push([id, L]); last.must = last.must && isMust[j] ? Math.max(last.must, isMust[j]) : 0; }
     else steps.push({ f: g.f, parts: [{ L, n: 1, must: isMust[j] }], n: 1, cost: price(g.f, L), units: [[id, L]], must: isMust[j] }); });   // 納品用の印は、行の中が全部納品用のときだけ
@@ -473,7 +474,23 @@ async function run(o) {
         if (!bu) break; for (const [id, L] of bu) { const a = st[id]; a[a.indexOf(L)] = L + 1; p2.push([id, L]); } }
       if (JSON.stringify(p2) === JSON.stringify(cur.plan)) break;
       cur = await finish(p2); nEx += cur.nck; if (!cur.exact) break; if (cur.exact.T < F.exact.T - 1e-6) F = cur; }
-    plan = F.plan; }
+    plan = F.plan;
+    if (o.swapMs) { const t1 = Date.now(), lim = o.swapMs, memo = {}, SK = st => JSON.stringify(Object.keys(st).sort().map(f => st[f].slice().sort())), CP = st => { const x = {}; for (const f in st) x[f] = st[f].slice(); return x; };
+      const step = (st, [id, L]) => { const a = st[byId[id].f], i = a.indexOf(L); if (i < 0) return false; a[i] = L + 1; return true; };
+      const ev = async L => { const m = new Map(); for (const st of L) { const k = SK(st); if (memo[k] === undefined) m.set(k, st); } if (!m.size) return; const K = [...m.keys()], R = await o.evalRates([...m.values()], 'check') || []; K.forEach((k, i) => { memo[k] = R[i] || null; }); };
+      const path = p => { const st = CP(S), a = [CP(st)]; for (const u of p) { step(st, u); a.push(CP(st)); } return a; };
+      let p = plan.slice(), ps = path(p); memo[SK(S)] = r0; await ev(ps); let rt = ps.map(x => memo[SK(x)]);
+      if (rt.every(Boolean)) { const T1 = sim(p, rt).T; let T = T1;
+        for (let it = 0; it < 60 && Date.now() - t1 < lim; it++) {
+          const bl = []; p.forEach((u, i) => { const b = bl[bl.length - 1]; if (b && p[b[0]][0] === u[0] && p[b[0]][1] === u[1]) b[1] = i + 1; else bl.push([i, i + 1]); });
+          const cd = []; for (let k = 0; k + 1 < bl.length; k++) { const [a, m] = bl[k], e = bl[k + 1][1]; cd.push([m - 1, [p[m], p[m - 1]]]); if (e - a > 2) cd.push([a, p.slice(m, e).concat(p.slice(a, m))]); }
+          const C = []; for (const [i, us] of cd) { const st = CP(ps[i]), mid = []; if (us.every((u, k) => { const ok = step(st, u); if (ok && k < us.length - 1) mid.push(CP(st)); return ok; })) C.push({ i, us, mid }); }
+          await ev(C.flatMap(c => c.mid)); const put = (q, w, c) => { c.us.forEach((u, k) => { q[c.i + k] = u; }); c.mid.forEach((x, k) => { w[c.i + 1 + k] = memo[SK(x)]; }); };
+          for (const c of C) { if (c.mid.some(x => !memo[SK(x)])) { c.T = Infinity; continue; } const q = p.slice(), w = rt.slice(); put(q, w, c); c.T = sim(q, w).T; }
+          const G = C.filter(c => c.T < T * 0.9995).sort((a, b) => a.T - b.T); if (!G.length) break;
+          const used = []; for (const c of G) { const a = c.i, e = c.i + c.us.length; if (used.some(([x, y]) => a <= y && x <= e)) continue; const q = p.slice(), w = rt.slice(); put(q, w, c); const t = sim(q, w).T; if (t < T) { p = q; rt = w; T = t; used.push([a, e]); } }
+          ps = path(p); }
+        if (T < T1 * 0.997) { const F2 = await finish(p); nEx += F2.nck; if (F2.exact && isFinite(F2.exact.T)) { F = F2; plan = p; } } } } }
   const { steps, states, exact, R2 } = F;
   // 急がなくていいもの: 計画に入らなかった1Lv目の上げ方を、値段あたりの1日のコインが多い順
   // 12/29 順番を全部終えた状態から1台だけ買う・上げたときの増え方で出す(始めの状態の1台目の増え方だと、効果のない2台目にも同じ額が出ていた)
@@ -507,7 +524,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230g")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230i")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -528,11 +545,11 @@ async function cxpRun(){
   const mk=St=>{ const c2=cxpApply(JSON.parse(JSON.stringify(c)),m,St); const cond=cxMakeCond(c2,lv); cond.noLimit=false; cond.relax=true; /* 12/2 ユーザー「時間かかりすぎ」: 整数の条件を外して解く(1回0.1秒ほど。コインは1割ほど多めに出るが、順番はほぼ同じ) */ return cond; };
   
   try{
-    const r=await AniimoPlan.run({S,MAX,P:CXPRICE,coin0:coin,need:mode==="coin"?{w:0,o:0,c:0}:{w:g[0],o:g[1],c:g[2]},have:{w:0,o:0},mandatory:(m.fl||[]).map(a=>a[0]),place:mode==="coin"?[]:CXPLACE[lv]||[],allMax:mode==="coin",maxMs:6000,
+    const r=await AniimoPlan.run({S,MAX,P:CXPRICE,coin0:coin,need:mode==="coin"?{w:0,o:0,c:0}:{w:g[0],o:g[1],c:g[2]},have:{w:0,o:0},mandatory:(m.fl||[]).map(a=>a[0]),place:mode==="coin"?[]:CXPLACE[lv]||[],allMax:mode==="coin",maxMs:6000,swapMs:+lv<=12?8000:0,
       evalRates:async(sts,ph)=>{ if(ph==="check"){ CXP.ph="plan"; cxpTick(); await new Promise(z=>setTimeout(z,30)); } return cxpEval(lv,sts.map(mk),ph); }});
     if(!r) throw new Error("none");
     CXP.res={lv, base:JSON.stringify(S), coin, mode, r, ck:cxpCk(lv,c)}; CXP.msg="";
-  }catch(e){ CXP.err=String(e&&e.message||e); if(CXP.busy) CXP.msg=m.ev&&cxEv(c)[1]>0&&cxLampN(c,m)===0?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":CXP.err==="none"?cxNone([]):"調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
+  }catch(e){ CXP.err=String(e&&e.message||e); if(CXP.busy) CXP.msg=m.ev&&cxEv(c)[1]>0&&cxLampN(c,m)===0?"イベント作物には日光ランプが要ります。日光ランプを置くか、イベント作物の枠を「なし」にしてください。":CXP.err==="none"?(+lv<=3&&((c.fl||{})["メリーゴーランド式ミル"]||[1]).every(x=>!x)?"このLvでは、メリーゴーランド式ミルがないと食料を作れません。先に1台買ってから調べてください。":cxNone([])):"調べられませんでした(今の施設の状態では配置が組めないか、計算の部品を読み込めません)。"; }
   cxpKill(); CXP.busy=false; clearInterval(CXP.tm); render(); }
 function cxpWhen(t,all){ const h=t/60; if(all){ if(!(t>0.5)) return `<span class="cxpnow">全部今すぐ買える</span>`; return h<48?`<span>全部買えるのは約${Math.max(1,Math.round(h))}時間後</span>`:`<span>全部買えるのは約${Math.round(h/24)}日後</span>`; }
   if(!(t>0.5)) return `<span class="cxpnow">今すぐ買える</span>`; return h<48?`<span>約${Math.max(1,Math.round(h))}時間後</span>`:`<span>約${Math.round(h/24)}日後</span>`; }   // 12/2 まとめた行は最後の1つが買える時
@@ -597,7 +614,7 @@ function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===c
 function cxRender(){ if(state.cx) render(); }   // おすすめの配置を見ている間は描き直さない(戻ったときに結果が出る)
 function cxRun(tol){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(), t0=tol===1?CX.t0:0; if(t0) cond.tol=true; CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230g"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230i"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return; CX.idle=0; const render=cxRender;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
