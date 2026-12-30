@@ -172,7 +172,7 @@ function envRun(next){
   const sp=ENVL.cur; if(!sp) return; if(ENVL.busy){ if(ENVL.busy===sp.key+"|"+(ENVL.seed[sp.key]||0)) return; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; ENVL.busy=null; clearInterval(ENVL.tm); }
   if(next) ENVL.seed[sp.key]=(ENVL.seed[sp.key]||0)+1;
   const k=sp.key+"|"+(ENVL.seed[sp.key]||0);
-  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230e"); }catch(e){ return; }
+  if(!ENVL.w){ try{ ENVL.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230f"); }catch(e){ return; }
     ENVL.w.onmessage=e=>{ const d=e.data; if(!d||d.type!=="envlay") return; ENVL.res[d.id]=d.r||null; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); };
     ENVL.w.onerror=()=>{ ENVL.err=ENVL.busy; ENVL.busy=null; try{ENVL.w.terminate();}catch(e){} ENVL.w=null; clearInterval(ENVL.tm); render(); }; }
   ENVL.err=null; ENVL.busy=k; ENVL.t0=Date.now(); render();
@@ -490,7 +490,7 @@ const CXPRICE={"畑": [10, 60, 700, 6200, 23500, 107000, 480000, 2180000], "森"
 // 次のキャンパーLvに上げるのに、置いてあることが必要な施設 [施設, 台数, Lv]。Lv.20→21 は施設の条件なし
 const CXPLACE={"2":[["畑",6,1],["森",3,1]],"3":[["畑",8,1],["森",4,1],["鉱山",2,1]],"4":[["畑",10,1],["森",5,1],["井戸",1,1]],"5":[["畑",12,1],["森",6,1],["鉱山",3,1]],"6":[["畑",14,1],["森",7,1]],"7":[["畑",16,1],["森",8,1],["鉱山",4,1]],"8":[["畑",18,1],["森",9,1],["井戸",2,1]],"9":[["畑",20,1],["森",10,1],["鉱山",5,1]],"10":[["畑",22,1],["森",11,1]],"11":[["畑",24,1],["森",12,1],["鉱山",6,1]],"12":[["畑",26,1],["森",13,1]],"13":[["畑",28,1],["森",14,1],["鉱山",7,1]],"14":[["畑",30,1],["森",15,1]],"15":[["畑",32,1],["森",16,1],["鉱山",8,1]],"16":[["畑",34,1],["森",17,1]],"17":[["畑",36,1],["森",18,1],["鉱山",9,1]],"18":[["畑",38,1],["森",19,1]],"19":[["畑",40,1],["森",20,1],["鉱山",10,1]],"21":[["畑",40,8],["井戸",4,1]],"22":[["畑",42,1],["森",21,1]]};
 const CXP={busy:false, res:null, ws:[], id:0, done:0, total:0, ph:"", t0:0, tm:0};
-function cxpNum(t){ t=String(t).normalize("NFKC").toLowerCase().replace(/[,、\s'’_]/g,"").replace(/mill[a-zé]*/g,"m").replace(/mil(?![a-z])/g,"k").replace(/[a-z]{2,}/g,"").replace(/(\d[^〜~\/–-]*)[〜~\/–-].*$/,"$1").replace(/^\d{1,3}(?:\.\d{3})+(?![\d.千천k万萬만m億亿억])/,x=>x.replace(/\./g,"")); const U={"千":1e3,"천":1e3,k:1e3,"万":1e4,"萬":1e4,"만":1e4,m:1e6,"億":1e8,"亿":1e8,"억":1e8}; let sum=0, sec=0, n=null; for(const x of t.toLowerCase().matchAll(/(\d+(?:\.\d+)?)|([千천k万萬만m億亿억])/g)){ if(x[1]){ n=+x[1]; continue; } const u=U[x[2]]; if(u===1e3){ sec+=(n===null?1:n)*u; n=null; } else { sum+=(sec+(n||0))*u; sec=0; n=null; } } const v=Math.round(sum+sec+(n||0)); return /\d/.test(t)?String(v).slice(0,12):""; }
+function cxpNum(t){ t=String(t).normalize("NFKC").toLowerCase().replace(/mill[a-zé]*/g,"m").replace(/mil(?![a-z])/g,"k").replace(/coins?|monedas?/g,"").replace(/(\d),(\d{1,2})(?=\s*[mk万萬만億亿억千천])/g,"$1.$2").replace(/(\d)\s*w(?![a-z])/g,"$1万").replace(/(\d+(?:\.\d+)?)百/g,(x,a)=>String(a*100)).replace(/[,、\s'’_]/g,"").replace(/[a-z]{2,}/g,"").replace(/(\d[^〜~\/–-]*)[〜~\/–-].*$/,"$1").replace(/^\d{1,3}(?:\.\d{3})+(?![\d.千천k万萬만m億亿억])/,x=>x.replace(/\./g,"")); const U={"千":1e3,"천":1e3,k:1e3,"万":1e4,"萬":1e4,"만":1e4,m:1e6,"億":1e8,"亿":1e8,"억":1e8}; let sum=0, sec=0, n=null; for(const x of t.toLowerCase().matchAll(/(\d+(?:\.\d+)?)|([千천k万萬만m億亿억])/g)){ if(x[1]){ n=+x[1]; continue; } const u=U[x[2]]; if(u===1e3){ sec+=(n===null?1:n)*u; n=null; } else { sum+=(sec+(n||0))*u; sec=0; n=null; } } const v=Math.round(sum+sec+(n||0)); return /\d/.test(t)?String(v).slice(0,12):""; }
 function cxpCoin(){ try{ const v=localStorage.getItem("aniimo-draft-cxpcoin"); return v===null?"":v; }catch(e){ return CXP.coin||""; } }
 function cxpState(c,m){   // 今の施設の状態: {施設名: [1台ずつのLv(0=未購入)]} と最大Lv
   const S={}, MAX={}, A=cxFlArr(c,m);
@@ -507,7 +507,7 @@ function cxpApply(c,m,S){   // 状態を条件(c.fl・c.dev)に戻す
   return c; }
 function cxpBelow(c,m){ const {S,MAX}=cxpState(c,m); return Object.entries(S).some(([f,ls])=>ls.some(l=>l<MAX[f])); }
 function cxpKill(){ for(const w of CXP.ws) try{ w.terminate(); }catch(e){} CXP.ws=[]; }
-function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230e")); }catch(e){ break; } } return CXP.ws.length; }
+function cxpPool(n){ cxpKill(); for(let i=0;i<n;i++){ try{ CXP.ws.push(new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230f")); }catch(e){ break; } } return CXP.ws.length; }
 // 条件をまとめて計算(Worker を何個か並べて)
 function cxpEval(lv,conds,ph){ return new Promise((res,rej)=>{ const out=new Array(conds.length); let next=0, done=0; const id=++CXP.id; CXP.ph=ph; CXP.done=0; CXP.total=conds.length;
   if(!conds.length) return res(out);
@@ -597,7 +597,7 @@ function cxDone(){ return !!(CX.res&&CX.res.final&&!CX.res.saved&&CX.res.key===c
 function cxRender(){ if(state.cx) render(); }   // おすすめの配置を見ている間は描き直さない(戻ったときに結果が出る)
 function cxRun(tol){
   const lv=state.lv, key=cxKey(), cond=cxMakeCond(), t0=tol===1?CX.t0:0; if(t0) cond.tol=true; CX.runLong=!!cond.noLimit;
-  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230e"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
+  if(!CX.w){ try{ CX.w=new Worker((window.AROOT||"")+"calc/worker.js?v=fc1230f"); }catch(e){ CX.msg="この画面では計算できません(ブラウザが対応していません)。"; render(); return; }
     CX.w.onmessage=e=>{const d=e.data; if(d.id!==CX.id) return; CX.idle=0; const render=cxRender;
       if(d.type==="envchk"){CX.envchk=d.k||"env"; if(!d.k&&!CX.envT0) CX.envT0=Date.now(); if(d.k==="own"){ if(!CX.ownBase) CX.ownBase=Date.now()-CX.t0; CX.ownIt=d.it; CX.ownT0=Date.now(); } render(); return;}
       if(d.type==="phase"){CX.phase=d.k; cxPhaseUpd(); return;}
@@ -606,7 +606,7 @@ function cxRun(tol){
       cxGA(d.type==="none"?"組めない":"エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.why=d.type==="none"?(d.why||[]):[]; CX.msg=(d.type==="none"&&d.tl)?"計算時間の上限までに、配置が見つかりませんでした。「最大まで正確に計算する」にチェックを入れて計算し直してください。":(d.type==="none"&&d.env)?"ヒーター・クーラーを、ほかの設備の範囲にかけずに並べられる配置が見つかりませんでした。条件を変えてください。":(d.type==="none"&&d.occMin)?`この条件では配置が組めませんでした。この条件なら、占有アニモは${d.occMin}体から組めます。`:d.type==="none"?cxNone(d.why||[]):/fetch|load|network|JSON|token|wasm|WebAssembly|magic/i.test(d.err)?"計算できませんでした(計算の部品を読み込めません)。":"計算できませんでした: "+d.err; render();};
     CX.w.onerror=e=>{const render=cxRender; cxGA("エラー"); cxFreeW(); CX.busy=false; clearInterval(CX.tm); CX.msg="計算できませんでした(計算の部品を読み込めません)。"; render();}; }
   CX.std=cxStd(lv,cxCond()); CX.id++; CX.key=key; CX.busy=true; CX.envchk=false; CX.ownIt=undefined; CX.ownBase=0; CX.ownMode=(()=>{try{const c=cxCond(); return !!(c&&!c.sw&&c.ms&&c.msOwn);}catch(e){return false;}})(); CX.res=null; CX.msg=""; CX.why=[]; CX.idle=0; CX.t0=t0||Date.now(); CX.n=0; CX.p=0; CX.lastT=Date.now(); CX.pShow=0; CX.envT0=0; CX.phase=""; clearInterval(CX.tm);
-  CX.tm=setInterval(()=>{ if(!CX.runLong&&++CX.idle>=180){ cxFreeW(); clearInterval(CX.tm); if(!t0){ cxRun(1); return; } cxGA("組めない"); CX.busy=false; CX.msg="計算時間の上限までに、配置が見つかりませんでした。条件を変えてください。"; cxRender(); return; } cxTick(); },1000); render();
+  CX.tm=setInterval(()=>{ if(!CX.runLong&&++CX.idle>=240){ cxFreeW(); clearInterval(CX.tm); if(!t0){ cxRun(1); return; } cxGA("組めない"); CX.busy=false; CX.msg="計算時間の上限までに、配置が見つかりませんでした。条件を変えてください。"; cxRender(); return; } cxTick(); },1000); render();
   CX.w.postMessage({id:CX.id, lv:+lv, cond});
 }
 function cxLampN(c,m){ const d=(m.dev||[]).find(x=>x[0]==="lamp"), v=(c.dev||{}).lamp; return v===undefined?(d?d[2]:0):+v; }
@@ -681,7 +681,7 @@ function cxRestore(){ try{ const o=JSON.parse(localStorage.getItem("aniimo-draft
   for(const lv in o) cxApplyShare({v:1,lv,c:o[lv]}); state.lv=lv0; state.cx=cx0; CX.msg=""; CX.res=null; CX.why=[]; }catch(e){} }
 function cxPrev(lv){ return (CX.prevs=CX.prevs||{})[lv]; }
 function cxPrevSet(lv,p){ CX.prevs=CX.prevs||{}; if(p) CX.prevs[lv]=p; else delete CX.prevs[lv]; try{ const o=JSON.parse(localStorage.getItem("aniimo-draft-cxprev")||"null")||{}; if(p) o[lv]=p; else delete o[lv]; localStorage.setItem("aniimo-draft-cxprev",JSON.stringify(o)); }catch(_){} }
-addEventListener("storage",e=>{ if(e.key!=="aniimo-draft-cxcond"||!e.newValue) return; try{ const o=JSON.parse(e.newValue); for(const l in o) if(l!==state.lv&&CXMETA[l]&&o[l]&&typeof o[l]==="object") CX.cond[l]=o[l]; }catch(_){} });   // 別のタブで変えた、ほかのLvの条件
+addEventListener("storage",e=>{ if(e.key!=="aniimo-draft-cxcond"||!e.newValue) return; try{ const o=JSON.parse(e.newValue); for(const l in o) if((l!==state.lv||!state.cx)&&CXMETA[l]&&o[l]&&typeof o[l]==="object") CX.cond[l]=o[l]; }catch(_){} });   // 別のタブで変えた、ほかのLvの条件
 function render(){
   const fq=(document.getElementById("cx-find")||{}).value||""; ibClose(); urlLv();
   if(!CXRESTORED){ CXRESTORED=true; cxRestore(); CX.prevs=CX.prevs||{}; try{ const o=JSON.parse(localStorage.getItem("aniimo-draft-cxprev")||"null")||{}; for(const l in o){ const p=o[l]; if(CXMETA[l]&&p&&typeof p.c==="string"&&Date.now()-p.t<7*864e5) CX.prevs[l]=p; } }catch(_){} }
