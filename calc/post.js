@@ -224,7 +224,7 @@ function make(S) {
     }
     for (const [k] of chosen) { const g = o.proc[k]; pj.push(g.items.map(it => it.r).join('と') + 'を作る' + g.f + '1台'); }
     let hj = head;
-    const al_ = l => ({ 1: 1, 2: 2, 3: 3, 4: 3, 5: 3 })[l];   // 12/11 ユーザー: Lv.5 も雷Lv3 で100%
+    const al_ = l => ({ 1: 1, 2: 2, 3: 3, 4: 3, 5: 3, 6: 3 })[l];   // 12/11 ユーザー: Lv.5 も雷Lv3 で100%
     if (head.startsWith('発電ポールを')) { const pl_ = poleLv !== undefined ? poleLv : S.POLE[lv].lv; const al = al_(pl_); const n_ = pole.n;
       // 11/23 ユーザー: Lv.5 で雷Lv4 が足りない分は雷Lv3(1本85%)
       const pls = (CUR && CUR.poles) ? CUR.poles.filter(l => l > 0).sort((a, b) => b - a) : null;
